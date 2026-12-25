@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home projects · City guides</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:4%;max-width:1140px;background:#f7f6ee;color:#163f38;font:16px/1.55 system-ui}
+a{color:#176456;text-underline-offset:4px}nav,header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+h1,h2{font:normal clamp(34px,5vw,60px)/1.1 Georgia;margin:28px 0 12px}h2{font-size:30px;margin:10px 0}h3{margin:0}
+select,input{font:inherit;color:inherit;padding:12px;border:1px solid #879f96;border-radius:8px;background:white;max-width:100%}
+section,main{display:grid;gap:16px;margin:20px 0}section{grid-template-columns:1fr 1fr;background:#15473e;color:white;border-radius:18px;padding:26px}
+section input{color:#143a34;width:100%;margin:8px 0}section a{color:#bcf6da}output{display:block;color:#ffdfa4;font:bold 26px/1.2 system-ui;margin:12px 0}
+main{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}article{background:white;padding:20px;border-radius:14px}
+article.pending{background:transparent;border:1px dashed #839a90}p{max-width:85ch}small{font-weight:600}
+@media(max-width:680px){section{grid-template-columns:1fr}nav a{font-size:14px}}
+</style>
+<nav><a href="../cities/index.html">← US directory</a><a href="../portland/index.html">Portland permit check</a><a id="download" download="city-guides.json">Download all guides ↓</a></nav>
+<h1>Planning a home project?</h1>
+<p>Choose a city to explore one zoning example and related project rules. Each topic has its own scope. Verify your parcel, overlays and filing date with the local authority before relying on any figure.</p>
+<header><select id="city" aria-label="City"></select><select id="topic" aria-label="Topic"><option value="">All 12 topics</option></select></header>
+<section aria-label="Independent example for the selected city">
+<div><small>ONE-RULE ESTIMATE</small><h2 id="title"></h2><p id="scope"></p><a id="source">Check the source ↗</a></div>
+<div><label id="label" for="value"></label><input id="value" type="number" step="any" min="0" placeholder="Enter a value"><output id="result" for="value"></output><span id="formula"></span></div>
+</section>
+<small>The example stays the same when filtering topics. It checks one criterion only and cannot establish permission to build or the total cost.</small>
+<h2 id="zone"></h2><div id="count"></div><main></main>
+<details><summary>Research gaps across all cities</summary><ul id="gaps"></ul></details>
+<footer>Research snapshot · December 23, 2026. Source links include official guidance and legislative references. Check for amendments and effective dates. A missing entry does not mean there is no restriction.</footer>
+<script src="data.js"></script><script src="estimate.js"></script>
+<script>
+const by=id=>document.getElementById(id)
+guides.forEach((g,i)=>by('city').add(new Option(g.city+', '+g.state,i)))
+const requestedCity=new URLSearchParams(location.search).get('city')
+const requestedIndex=guides.findIndex(g=>g.city===requestedCity)
+if(requestedIndex>=0)by('city').value=String(requestedIndex)
+for(const g of guides){
+ const missing=g.topics.filter(t=>!t.url).map(t=>t.topic)
+ if(!missing.length)continue
+ const li=document.createElement('li')
+ li.textContent=g.city+' · '+missing.join(', ')
+ by('gaps').append(li)
+}
+guides[0].topics.forEach((t,i)=>by('topic').add(new Option(t.topic,i)))
+by('download').href=URL.createObjectURL(new Blob([JSON.stringify({researchDate:'2026-12-23',guides},null,2)],{type:'application/json'}))
+function render(){
+ const i=Number(by('city').value),g=guides[i], [ref,scope,label,title,formula]=examples[i]
+ for(const [id,t] of Object.entries({scope,label,title,formula,zone:g.scope}))by(id).textContent=t
+ by('source').href=g.topics[ref-1].url
+ by('value').value='';by('result').textContent=''
+ by('count').textContent=g.topics.filter(t=>t.url).length+' of 12 topics have research notes'
+ const main=document.querySelector('main');main.replaceChildren()
+ g.topics.forEach(({topic,summary,url},j)=>{
+  if(by('topic').value!==''&&Number(by('topic').value)!==j)return
+  const card=document.createElement('article')
+  const add=(tag,t)=>{const a=document.createElement(tag);a.textContent=t;card.append(a);return a}
+  add('h3',topic);add('p',summary||'Research pending. Confirm the applicable rule with the city.')
+  if(url)add('a','Source · '+new URL(url).hostname+' ↗').href=url
+  else card.className='pending'
+  main.append(card)
+ })
+}
+by('city').onchange=render
+by('topic').onchange=()=>{
+ const value=by('value').value
+ render()
+ by('value').value=value
+ by('value').dispatchEvent(new Event('input'))
+}
+by('value').oninput=e=>by('result').textContent=e.target.value?estimate(Number(by('city').value),e.target.valueAsNumber):''
+render()
+</script></html>
