@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USGS · Beehive</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a}
+#map{height:100vh;width:100vw}
+#hud{position:fixed;left:8px;right:8px;bottom:8px;max-width:440px;background:rgba(255,255,255,.95);border:1px solid rgba(148,163,184,.45);border-radius:10px;padding:7px 9px;z-index:900;box-shadow:0 8px 24px rgba(15,23,42,.18);backdrop-filter:blur(6px)}
+#hud-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#notice{font-weight:700;color:#153750;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud-toggle{border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;border-radius:6px;padding:2px 7px;font:600 11px/1.3 inherit;cursor:pointer;flex:none}
+#hud-body{margin-top:6px;display:grid;gap:5px}
+#hud.compact #hud-body{display:none}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;font-size:11px}
+.metrics div{display:flex;justify-content:space-between;gap:4px;background:#f1f5f9;padding:3px 6px;border-radius:6px;min-width:0}
+.metrics span{color:#475569;white-space:nowrap}
+.metrics b{color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:10.5px;font-weight:600;color:#334155}
+.leg{display:inline-flex;align-items:center;gap:4px}
+.sw{width:12px;height:9px;border-radius:2px;display:inline-block;flex:none}
+.sw-lot{border:2px solid #2563eb;background:rgba(59,130,246,.12)}
+.sw-build{border:1.8px dashed #16a34a;background:rgba(34,197,94,.28)}
+.sw-sb{border:1px solid rgba(239,68,68,.55);background:rgba(239,68,68,.26)}
+#hud-warn{background:#fffbeb;border:1px solid #f59e0b;color:#92400e;border-radius:6px;padding:4px 7px;font-size:10.5px;font-weight:600}
+#hud-warn[hidden]{display:none}
+@media(max-width:420px){
+  #hud{padding:6px 7px;bottom:6px;left:6px;right:6px}
+  .metrics{font-size:10.5px;gap:3px 5px}
+  .legend{font-size:10px;gap:4px 8px}
+}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<div id="map"></div>
+<div id="hud">
+  <div id="hud-head">
+    <div id="notice">Loading map…</div>
+    <button type="button" id="hud-toggle" aria-expanded="true">▾</button>
+  </div>
+  <div id="hud-body">
+    <div class="metrics">
+      <div><span>APN</span><b id="m-apn">—</b></div>
+      <div><span>Zoning</span><b id="m-zone">—</b></div>
+      <div><span id="l-lot">Lot area</span><b id="m-lot">—</b></div>
+      <div><span id="l-build">Buildable</span><b id="m-build">—</b></div>
+    </div>
+    <div class="legend" id="m-legend">
+      <span class="leg"><i class="sw sw-lot"></i><span id="leg-lot">Actual lot</span></span>
+      <span class="leg"><i class="sw sw-build"></i><span id="leg-build">Buildable area</span></span>
+      <span class="leg"><i class="sw sw-sb"></i><span id="leg-sb">Setback</span></span>
+    </div>
+    <div id="hud-warn" role="status"></div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const $=id=>document.getElementById(id);
+const statusBox=$('notice'),hud=$('hud'),toggleBtn=$('hud-toggle');
+const preview=new URLSearchParams(location.search).get('mode')==='preview';
+let vi=new URLSearchParams(location.search).get('lang')==='vi';
+let state={lotRing:null,envelopeRing:null,apn:'',zone:'',lotArea:null,buildableArea:null,warning:'',unconfirmed:false};
+const T=(v,e)=>vi?v:e;
+const fmtSf=(n,fallback)=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US')+' ft²':fallback;
+
+function syncToggleLabel(){
+  const compact=hud.classList.contains('compact');
+  toggleBtn.setAttribute('aria-expanded',String(!compact));
+  toggleBtn.textContent=compact?T('Chi tiết ▴','Details ▴'):T('Thu gọn ▾','Hide ▾');
+}
+toggleBtn.onclick=()=>{hud.classList.toggle('compact');syncToggleLabel();};
+
+function toLatLngs(ring){
+  if(!Array.isArray(ring)||ring.length<3)return null;
+  const pts=ring.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[1])<=85&&Math.abs(p[0])<=180).map(p=>[p[1],p[0]]);
+  return pts.length>=3?pts:null;
+}
+
+function renderHud(){
+  $('l-lot').textContent=T('Diện tích đất','Lot area');
+  $('l-build').textContent=T('DT xây dựng','Buildable');
+  $('leg-lot').textContent=T('Ranh đất thực tế','Actual lot boundary');
+  $('leg-build').textContent=T('Vùng có thể xây dựng','Buildable area');
+  $('leg-sb').textContent=T('Khoảng lùi','Setback');
+  $('m-apn').textContent=state.apn||T('Chưa có','Not set');
+  $('m-zone').textContent=state.zone||T('Chưa xác định','Not set');
+  $('m-lot').textContent=fmtSf(state.lotArea,T('Chưa có','Not set'));
+  $('m-build').textContent=fmtSf(state.buildableArea,T('Chưa tính','Not calc.'));
+  const lotPts=toLatLngs(state.lotRing),envPts=toLatLngs(state.envelopeRing);
+  const fullSetback=lotPts&&!envPts&&state.buildableArea===0;
+  const warn=state.warning||(!lotPts?T('Chưa có ranh thửa trên bản đồ. Mở "Tính vùng xây" để nạp ranh đất và quy hoạch.','No parcel polygon on map yet. Open "Buildable" to load parcel lines and zoning.'):
+    fullSetback?T('Khoảng lùi chiếm hết lô, không còn chỗ xây.','Setbacks take the whole lot; nothing is left to build on.'):
+    !envPts?T('Chưa đủ dữ liệu quy hoạch hoặc loại cạnh để vẽ vùng xây dựng sơ bộ.','Insufficient zoning or edge data to draw the preliminary buildable area.'):
+    state.unconfirmed?T('Vùng xây dựng sơ bộ — cần đối chiếu mã quy hoạch chính thức với thành phố.','Preliminary buildable area — verify official zoning with the city.'):'');
+  $('hud-warn').hidden=!warn;
+  $('hud-warn').textContent=warn?'⚠ '+warn:'';
+  syncToggleLabel();
+}
+
+statusBox.textContent=T('Đang tải bản đồ…','Loading map…');
+renderHud();
+const failure=()=>preview?T('Không tải được nền bản đồ.','Basemap unavailable.'):T('Không tải được bản đồ. Hãy nhập tọa độ.','Map unavailable. Enter coordinates instead.');
+let map=null,overlayGroup=null;
+
+if(!window.L){
+  statusBox.textContent=failure();
+}else{
+  const raw=location.hash.slice(1);
+  const parts=raw?raw.split(',').map(Number):[];
+  const [lat,lng,z]=parts.length===3&&parts.every(Number.isFinite)&&Math.abs(parts[0])<=85&&Math.abs(parts[1])<=180&&parts[2]>=3&&parts[2]<=19?parts:[34.0522,-118.2437,12];
+  map=L.map('map',{minZoom:3,maxZoom:20}).setView([lat,lng],z);
+  const layers={},extras={};
+  const ready=()=>statusBox.textContent=preview?T('Kéo để xem, thu phóng để kiểm tra ranh','Pan and zoom to inspect the boundary'):T('Chạm để ghim vị trí','Tap to place pin');
+  // T4: an ArcGIS MapServer drawn tile by tile through its export endpoint (no extra library). Images need no CORS.
+  const R=20037508.342789244;
+  const ArcExport=L.TileLayer.extend({getTileUrl(c){
+    const size=R*2/Math.pow(2,c.z),x0=-R+c.x*size,y1=R-c.y*size;
+    return this._url+'/export?bbox='+[x0,y1-size,x0+size,y1].join(',')+'&bboxSR=3857&imageSR=3857&size=256,256&dpi=96&format='+this.options.fmt+'&transparent=true&f=image'+(this.options.show?'&layers=show:'+this.options.show:'');
+  }});
+  const arc=(url,o)=>new ArcExport(url,{maxZoom:20,fmt:'png32',...o});
+  const usgs='<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS · The National Map</a>';
+  // County of San Diego orthoimagery (15–50 cm) is much sharper than USGS NAIP (1 m) at lot scale. USGS stays as the fallback.
+  const county=arc('https://gis-public.sandiegocounty.gov/arcgis/rest/services/COSDBaseMap_Imagery/MapServer',{fmt:'jpg',
+    attribution:'<a href="https://www.sangis.org/" target="_blank" rel="noopener">County of San Diego / SanGIS</a>'});
+  const usgsImg=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{attribution:usgs,maxNativeZoom:16,maxZoom:20});
+  const usgsTopo=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',{attribution:usgs,maxNativeZoom:16,maxZoom:20});
+  const inCounty=lat>=32.5&&lat<=33.52&&lng>=-117.61&&lng<=-116.08;
+  layers[T('Ảnh chụp nét (County San Diego)','Sharp aerial (County of San Diego)')]=county;
+  layers[T('Ảnh vệ tinh USGS','USGS imagery')]=usgsImg;
+  layers[T('Bản đồ địa hình USGS','USGS topo')]=usgsTopo;
+  let fellBack=false;
+  county.on('tileerror',()=>{if(fellBack)return;fellBack=true;map.removeLayer(county);usgsImg.addTo(map);});
+  for(const l of [county,usgsImg,usgsTopo]){l.on('tileload',ready);}
+  usgsImg.on('tileerror',()=>statusBox.textContent=failure());
+  // Overlays: public parcel lines, City base zones, FEMA flood zones. All official, all off-line until switched on.
+  // Parcel lines only: the County style fills every parcel, so a yellow outline renderer is sent instead.
+  const outline=encodeURIComponent(JSON.stringify([{id:0,source:{type:'mapLayer',mapLayerId:0},drawingInfo:{renderer:{type:'simple',symbol:{type:'esriSFS',style:'esriSFSNull',outline:{type:'esriSLS',style:'esriSLSSolid',color:[255,230,0,255],width:1.5}}}}}]));
+  const parcels=arc('https://gis-public.sandiegocounty.gov/arcgis/rest/services/cosd_warehouse/parcels_all_for_public_use/MapServer',{minZoom:16});
+  parcels.getTileUrl=function(c){return ArcExport.prototype.getTileUrl.call(this,c)+'&dynamicLayers='+outline;};
+  extras[T('Ranh thửa đất (County)','Parcel lines (County)')]=parcels;
+  extras[T('Khu quy hoạch (thành phố)','Zoning (City)')]=arc('https://webmaps.sandiego.gov/arcgis/rest/services/DSD/Zoning_Base/MapServer',{opacity:.55,show:'0'});
+  extras[T('Vùng ngập lụt (FEMA)','Flood zones (FEMA)')]=arc('https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer',{opacity:.6,show:'28'});
+  (inCounty?county:usgsImg).addTo(map);
+  L.control.layers(layers,extras,{collapsed:innerWidth<520}).addTo(map);
+  overlayGroup=L.layerGroup().addTo(map);
+  const dot=L.circleMarker([lat,lng],{radius:8,color:'white',fillColor:'#dc2626',fillOpacity:1,weight:3});
+  if(!preview&&z>=17)dot.addTo(map);
+  if(!preview)map.on('click',e=>{
+    const pos=e.latlng.wrap();dot.setLatLng(e.latlng).addTo(map);
+    parent.postMessage({type:'pin',lat:pos.lat,lng:pos.lng},'*');
+  });
+}
+
+function drawPolygons(fit=true){
+  if(!map||!overlayGroup)return;
+  overlayGroup.clearLayers();
+  const lotPts=toLatLngs(state.lotRing),envPts=toLatLngs(state.envelopeRing);
+  if(lotPts&&envPts){
+    L.polygon([lotPts,envPts],{stroke:false,fillColor:'#ef4444',fillOpacity:.25,interactive:false}).addTo(overlayGroup);
+    L.polygon(envPts,{color:'#16a34a',weight:2.2,dashArray:'6 4',fillColor:'#22c55e',fillOpacity:.28,interactive:false}).addTo(overlayGroup);
+    L.polygon(lotPts,{color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(overlayGroup);
+  }else if(lotPts&&state.buildableArea===0){
+    L.polygon(lotPts,{stroke:false,fillColor:'#ef4444',fillOpacity:.25,interactive:false}).addTo(overlayGroup);
+    L.polygon(lotPts,{color:'#2563eb',weight:3,fill:false,interactive:false}).addTo(overlayGroup);
+  }else if(lotPts){
+    L.polygon(lotPts,{color:'#2563eb',weight:3,fillColor:'#3b82f6',fillOpacity:.08,interactive:false}).addTo(overlayGroup);
+  }
+  if(lotPts&&fit)map.fitBounds(L.latLngBounds(lotPts),{padding:[24,24],maxZoom:20});
+}
+
+window.addEventListener('message',e=>{
+  const d=e.data;
+  if(!d||d.type!=='beehive-overlay')return;
+  if(d.lang==='vi'||d.lang==='en')vi=d.lang==='vi';
+  state={
+    lotRing:d.lotRing||null,
+    envelopeRing:d.envelopeRing||null,
+    apn:d.apn?String(d.apn):'',
+    zone:d.zone?String(d.zone):'',
+    lotArea:Number.isFinite(d.lotArea)?d.lotArea:null,
+    buildableArea:Number.isFinite(d.buildableArea)?d.buildableArea:null,
+    warning:d.warning?String(d.warning):'',
+    unconfirmed:!!d.unconfirmed
+  };
+  renderHud();
+  drawPolygons(d.fit!==false);
+});
+parent.postMessage({type:'map-ready'},'*');
+</script></html>
