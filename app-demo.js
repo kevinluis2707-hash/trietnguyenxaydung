@@ -120,7 +120,8 @@
     if(!briefBar.isConnected)return;
     const sum=Studio.lotSummary(cadState);
     const ev=evalCAD();
-    const targetArea=num(brief.area);
+    // T15: an option picked in the steps fills the area without a keystroke, so read the steps' state as well.
+    const targetArea=num(brief.area)||(typeof AppFlow!=='undefined'&&AppFlow.brief?num(AppFlow.brief().area):0);
     const actualArea=ev.overlaps.length?null:ev.condSf;
     const buildable=Number.isFinite(sum.buildableArea)?sum.buildableArea:null;
     // Both floors; a WC without a shower counts as half a bathroom.

@@ -6,11 +6,11 @@
 const AppFlow=(()=>{
   const {el,button}=Studio,$=id=>document.getElementById(id);
   // T7 order: address and lot -> advice and project choice -> needs -> summary. The project can be preset from a gallery card.
-  const fresh=()=>({step:'address',project:'',rules:'yes',area:'',stories:'',beds:'',baths:'',budget:0,lot:null});
+  const fresh=()=>({step:'address',project:'',rules:'yes',area:'',stories:'',beds:'',baths:'',budget:0,lot:null,option:'',rooms:{}});
   // study: handle of the Site dialog used here. sent: the last lot this flow knows to be on the 2D sheet.
   let state=fresh(),head,foot,nav,entry=null,site=[],study=null,sent=null,lang='',lastNote='',lastNeed='';
   const path=()=>['address','advice','needs','result'];
-  const PROJECT_NAMES={newbuild:['Xây nhà mới / cơi nới','New house / addition'],adu:['ADU tách rời','Detached ADU'],garage:['Gara thành ADU','Garage to ADU'],jadu:['JADU','JADU'],sb9:['SB 9','SB 9'],remodel:['Sửa nhà bên trong','Interior remodel']};
+  const PROJECT_NAMES={newbuild:['Xây nhà mới / cơi nới','New house / addition'],adu:['ADU tách rời','Detached ADU'],aduAttached:['ADU gắn liền','Attached ADU'],garage:['Gara thành ADU','Garage to ADU'],jadu:['JADU','JADU'],sb9:['SB 9','SB 9'],remodel:['Sửa nhà bên trong','Interior remodel']};
   const projectName=()=>state.project?L(...PROJECT_NAMES[state.project]):L('Chưa chọn','Not chosen');
   const names=()=>({project:L('Loại công trình','Project type'),advice:L('Tư vấn và chọn công trình','Advice and project'),address:L('Địa chỉ và thửa đất','Address and lot'),
     needs:L('Nhu cầu','Your needs'),result:L('Tổng hợp','Summary')});
@@ -20,6 +20,7 @@ const AppFlow=(()=>{
   function open(options){
     entry=options?.entry||entry;take();
     if(options?.project&&PROJECT_NAMES[options.project]){state.project=options.project;if(options.stories)state.stories=String(options.stories);}
+    if(options?.room){state.rooms=state.rooms||{};state.rooms[options.room]=state.rooms[options.room]||[];state.openRoom=options.room;}
     // The buildable-area tool on the 2D sheet may have sent another lot since. That one is newer.
     if(Site.sent()!==sent){sent=Site.sent();if(sent!==state.lot&&Site.onSheet(sent)){state.lot=sent;study=null;}}
     const body=Studio.open(title());
@@ -95,6 +96,8 @@ const AppFlow=(()=>{
       const remodel=state.project==='remodel';
       el(head,'p',remodel?L('Bạn muốn cải tạo như thế nào?','What should the remodel include?'):L('Ngôi nhà bạn muốn như thế nào?','What should the new house be like?'),'flow-question');
       el(head,'p',L('Chưa biết mục nào thì để trống.','Leave anything you do not know yet blank.'));
+      if(state.project==='newbuild')houseOptions();
+      if(state.project==='remodel')remodelRooms();
       const form=el(head,'form',null,'cards'),fields=[];form.noValidate=true;form.style.cssText='align-items:end;margin:12px 0';
       const add=(key,text,node)=>{const l=el(form,'label',text);l.append(node);node.id='flow-'+key;return node;};
       const number=(key,text,min,max,step)=>{
@@ -136,11 +139,89 @@ const AppFlow=(()=>{
           button(head,L('Tra cứu lại','Look up again'),()=>go('address')).id='flow-again';
         }
       }
+      remodelSummary();
       advice({choose:false});
       tools();
       const restart=button(nav,L('Làm lại từ đầu','Start over'),()=>{state=fresh();site=[];study=null;open();});restart.id='flow-restart';restart.style.marginLeft='auto';
     }
   };
+  // T9: remodel by room. Each task shows whether it needs a building permit, from the exemption list (SDMC §129.0203(a)).
+  const STATUS=()=>({exempt:[L('Không cần giấy phép xây dựng','No building permit'),'#15803d'],check:[L('Cần kiểm với thành phố','Check with the City'),'#b45309'],permit:[L('Cần giấy phép xây dựng','Building permit needed'),'#b91c1c']});
+  function remodelRooms(){
+    if(typeof Advice==='undefined'||typeof HousingData==='undefined')return;
+    const data=HousingData['0666000'];if(!data)return;
+    state.rooms=state.rooms||{};
+    const rooms=Advice.remodel(data),badge=STATUS();
+    const box=el(head,'section');box.id='flow-rooms';box.style.cssText='margin:10px 0 4px';
+    el(box,'h3',L('Bạn muốn sửa khu vực nào?','Which rooms are you remodeling?')).style.cssText='font-weight:750;font-size:15px';
+    const chips=el(box,'div');chips.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
+    for(const r of rooms){
+      const on=!!state.rooms[r.id];
+      const b=button(chips,(on?'✓ ':'')+L(r.title.vi,r.title.en),()=>{if(on)delete state.rooms[r.id];else{state.rooms[r.id]=[];state.openRoom=r.id;}render();},on?'primary':'');
+      b.id='flow-room-'+r.id;b.setAttribute('aria-pressed',String(on));
+    }
+    const note=el(box,'p',L('Tích các việc bạn định làm. Mỗi việc cho biết có cần giấy phép xây dựng không, theo danh sách miễn giấy phép của thành phố.','Tick the work you plan. Each item says whether it needs a building permit, from the City exemption list.'));note.style.cssText='font-size:13px;opacity:.8';
+    for(const r of rooms.filter(r=>state.rooms[r.id])){
+      const d=el(box,'details');d.open=state.openRoom===r.id||Object.keys(state.rooms).length===1;d.dataset.room=r.id;
+      d.style.cssText='border:1px solid #95a6b555;border-radius:12px;padding:10px 12px;margin:8px 0';
+      el(d,'summary',L(r.title.vi,r.title.en)+' · '+state.rooms[r.id].length+L(' việc',' items')).style.cssText='cursor:pointer;font-weight:700';
+      for(const t of r.tasks){
+        const row=el(d,'div');row.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;padding:6px 0;border-top:1px solid #95a6b522';
+        const cb=document.createElement('input');cb.type='checkbox';cb.id='flow-task-'+r.id+'-'+t.id;cb.checked=state.rooms[r.id].includes(t.id);cb.style.marginTop='4px';
+        cb.onchange=()=>{const list=state.rooms[r.id];if(cb.checked)list.push(t.id);else list.splice(list.indexOf(t.id),1);state.openRoom=r.id;render();};
+        row.append(cb);
+        const right=el(row,'div');const lab=document.createElement('label');lab.htmlFor=cb.id;lab.textContent=L(t.title.vi,t.title.en);lab.style.fontWeight='600';right.append(lab);
+        const [txt,color]=badge[t.status];const bg=el(right,'span',txt);bg.className='flow-permit';bg.dataset.status=t.status;bg.style.cssText='display:inline-block;margin-left:8px;font-size:11px;font-weight:700;color:#fff;background:'+color+';padding:1px 7px;border-radius:999px';
+        const why=el(right,'details');el(why,'summary',L('Căn cứ','Why')).style.cssText='cursor:pointer;font-size:12px;opacity:.8';
+        for(const it of t.items){const p=el(why,'p',L(it.vi,it.en));p.style.cssText='font-size:12.5px;margin:3px 0';const s=it.source&&data.sources.sources[it.source.id];if(s){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' (SDMC '+(it.source.section||'')+(it.source.page?L(', tr. ',', p. ')+it.source.page:'')+')';p.append(a);}}
+      }
+    }
+    const ex=data.permits.historicOrSensitive;
+    if(Object.keys(state.rooms).length){const w=el(box,'p',L('Lưu ý: ','Note: ')+L(ex.vi,ex.en)+L(' Khi đó các việc "không cần giấy phép" vẫn có thể cần.',' In that case "no permit" items may still need one.'),'warn');w.style.fontSize='13px';}
+  }
+  function remodelSummary(){
+    if(state.project!=='remodel'||typeof Advice==='undefined')return;
+    const data=HousingData['0666000'],chosen=Object.entries(state.rooms||{}).filter(([,l])=>l.length);if(!data||!chosen.length)return;
+    const rooms=Advice.remodel(data),badge=STATUS();
+    const box=el(head,'section');box.id='flow-remodel-summary';box.style.cssText='margin:12px 0';
+    el(box,'h3',L('Việc sửa nhà bạn chọn','Your remodel work')).style.cssText='font-weight:750;font-size:15px;margin-bottom:4px';
+    for(const [rid,list] of chosen){const r=rooms.find(x=>x.id===rid);if(!r)continue;
+      el(box,'b',L(r.title.vi,r.title.en)).style.cssText='display:block;margin-top:6px';
+      const ul=el(box,'ul');ul.style.cssText='padding-left:18px;margin:2px 0';
+      for(const tid of list){const t=r.tasks.find(x=>x.id===tid);if(!t)continue;const li=el(ul,'li',L(t.title.vi,t.title.en)+' · ');const sp=el(li,'b',badge[t.status][0]);sp.style.color=badge[t.status][1];}
+    }
+  }
+  // T8: house options from the lot's limits. Picking one fills the floor area and stories below.
+  function houseOptions(){
+    if(typeof Advice==='undefined'||typeof HousingData==='undefined')return;
+    const data=HousingData['0666000'];if(!data)return;
+    const box=el(head,'section');box.id='flow-options';box.style.cssText='margin:10px 0 4px';
+    el(box,'h3',L('Phương án theo luật cho lô của bạn','Options the rules allow on your lot')).style.cssText='font-weight:750;font-size:15px';
+    const r=state.lot?Advice.options(state.lot,data):{list:[],missing:'lot'};
+    if(!r.list.length){el(box,'p',r.missing==='lot'?L('Nhập địa chỉ ở bước 1 để app tính phương án theo luật cho lô của bạn.','Enter the address in step 1 so the app can work out options for your lot.'):L('Chưa đủ dữ liệu lô để tính phương án. Bạn vẫn nhập nhu cầu bên dưới được.','Not enough lot data for options yet. You can still enter your needs below.'),'warn');return;}
+    if(r.missing==='edges'){
+      // Say what is actually missing: the calculator lists it in lot.missing.
+      const m=state.lot.missing||[],need=[];
+      if(m.includes('edges'))need.push(L('đặt loại cho các cạnh (mặt tiền, bên, sau)','set the edge types (front, side, rear)'));
+      if(m.includes('steep')||m.includes('steepArea'))need.push(L('trả lời câu "hơn nửa lô có phải sườn dốc đứng không"','answer whether steep hillsides cover more than half the lot'));
+      el(box,'p',L('Để app tính chỗ đặt nhà, quay lại bước 1 và ','To work out the footprint, go back to step 1 and ')+(need.length?need.join(L(' và ',' and ')):L('kiểm tra mục 2 và 3','check sections 2 and 3'))+L('. Các số dưới đây mới theo tổng sàn.','. The numbers below use floor area only.'),'warn');
+    }
+    const sf=n=>Math.round(n).toLocaleString('en-US')+' ft²';
+    const grid=el(box,'div',null,'cards');grid.style.cssText='margin:8px 0';
+    for(const o of r.list){
+      const card=el(grid,'div');card.className='flow-option';card.dataset.option=o.id;
+      const on=state.option===o.id;card.style.cssText='border:1px solid '+(on?'#2563eb':'#95a6b555')+';border-radius:12px;padding:10px 12px';
+      el(card,'b',L(...o.title));
+      const big=el(card,'p',(o.units?o.units+L(' căn · ',' homes · '):'')+L('Tổng sàn đến ','Up to ')+sf(o.floor)+(o.adu?' + ADU '+sf(o.adu):''));big.style.cssText='font-size:16px;font-weight:700;margin:4px 0';
+      if(o.footprint)el(card,'small',L('Chiếm đất khoảng ','Footprint about ')+sf(o.footprint)+' · '+o.stories+L(' tầng',' stor'+(o.stories>1?'ies':'y'))).style.display='block';
+      const det=el(card,'details');el(det,'summary',L('Căn cứ luật','Why')).style.cssText='cursor:pointer;font-size:12.5px;margin-top:4px';
+      const ul=el(det,'ul');ul.style.cssText='padding-left:16px;font-size:12.5px;display:grid;gap:4px';
+      for(const it of o.items){const li=el(ul,'li',L(it.vi,it.en));const s=it.source&&data.sources.sources[it.source.id];if(s){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' ('+(it.source.id.startsWith('sdmc')?'SDMC ':'')+(it.source.section||'')+(it.source.page?L(', tr. ',', p. ')+it.source.page:'')+')';li.append(a);}}
+      const pick=button(card,on?L('✓ Đã chọn','✓ Chosen'):L('Chọn phương án này','Use this option'),()=>{state.option=o.id;state.area=String(o.floor);state.stories=String(o.stories);render();},on?'primary':'');
+      pick.id='flow-option-'+o.id;pick.style.cssText='margin-top:8px;width:100%';
+    }
+    el(box,'small',L('Số tối đa theo luật, tính từ lô của bạn. Diện tích sàn tính theo cách đo của luật (gồm tường). Bạn có thể nhập số nhỏ hơn.','Legal maximums from your lot. Floor area is measured as the code defines it (walls included). You can enter less.')).style.cssText='display:block;opacity:.75';
+  }
   // T6: one card per project type, verdict first, every condition with its law section.
   function advice({choose=false}={}){
     if(typeof Advice==='undefined'||typeof HousingData==='undefined')return;
@@ -191,6 +272,7 @@ const AppFlow=(()=>{
     const none=L('Chưa rõ','Not sure'),area=Number(state.area);
     return [
       [names().project,projectName()],
+      ...(state.option&&state.project==='newbuild'?[[L('Phương án','Option'),{one:L('Nhà 1 tầng','One-story house'),two:L('Nhà 2 tầng','Two-story house'),adu:L('Nhà chính + ADU nhỏ','House + small ADU'),sb9:L('SB 9: 2 căn','SB 9: two homes')}[state.option]||state.option]]:[]),
       [state.project==='remodel'?L('Diện tích cần cải tạo','Area to remodel'):L('Diện tích muốn xây','Floor area wanted'),area?area.toLocaleString('en-US')+' ft²':none],
       [L('Số tầng','Stories'),state.stories==='3'?L('3 trở lên','3 or more'):state.stories||none],
       [L('Phòng ngủ','Bedrooms'),state.beds||none],[L('Phòng tắm','Bathrooms'),state.baths||none],
@@ -256,11 +338,31 @@ const AppFlow=(()=>{
     // Without setbacks there is no telling where a house may stand on a real lot, so none is drawn.
     if(lot&&!lot.poly)return {ok:false,code:'no-setbacks'};
     if(lot)Site.knowZip(lot.zip);
-    const max=BUDGET[state.budget]||0,afford=LayoutSync.afford(max,zip,kind);
-    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits:lot?.limits||{},service:kind,afford};
+    // T10: no cost-based sizing in v1 (the local rates have no source), so the budget does not shrink the design.
+    const max=BUDGET[state.budget]||0,afford=null;
+    // When FAR is only known with the steep-hillside condition, the conditional floor area still caps the design.
+    const limits={...(lot?.limits||{})};
+    if(lot&&limits.maxFloor==null&&typeof Advice!=='undefined'){const o=Advice.options(lot,HousingData['0666000']);if(o.floor)limits.maxFloor=o.floor;}
+    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
     const key=JSON.stringify([needs,site]);
     if(drawn.key!==key)drawn={key,...LayoutEngine.design(needs,site)};
-    return {...drawn,zip,budget:max,afford,setbacks:!!(lot||sum.buildPoly),cost:drawn.ok?LayoutSync.estimate(drawn.summary.living,zip,kind):null};
+    return {...drawn,zip,budget:max,afford,limits,setbacks:!!(lot||sum.buildPoly),cost:null};
+  }
+  // T10: the drawn design checked against the lot's legal limits, so the person sees it stays inside them.
+  function lawCheck(d,note){
+    const s=d.summary,l=d.limits||{},sf=n=>Math.round(n).toLocaleString('en-US')+' ft²',rows=[];
+    const ex=Math.min(s.garage||0,l.garageExclusion||0),counted=s.living+(s.garage||0)-ex;
+    if(l.maxFloor!=null)rows.push([counted<=l.maxFloor+0.5,L('Tổng sàn tính FAR ','Floor area for FAR ')+sf(counted)+L(' / tối đa ',' / max ')+sf(Math.floor(l.maxFloor))+(ex?L(' (đã trừ '+sf(ex)+' gara)',' ('+sf(ex)+' garage excluded)'):'')]);
+    const foot=s.floors?.[0]?(s.floors[0].living+(s.garage||0)):null;
+    if(foot!=null&&l.maxFootprint!=null)rows.push([foot<=l.maxFootprint+0.5,L('Chiếm đất ','Footprint ')+sf(foot)+L(' / vùng đặt nhà ',' / buildable ')+sf(l.maxFootprint)]);
+    if(d.setbacks)rows.push([true,L('Nhà nằm trong vùng sau khoảng lùi','The house sits inside the setbacks')]);
+    if(l.maxHeight)rows.push([null,L('Chiều cao tối đa '+l.maxHeight+' ft: kiểm khi chọn chiều cao ở bước 1','Maximum height '+l.maxHeight+' ft: check it when you set the height in step 1')]);
+    if(!rows.length)return;
+    const box=note(L('Đối chiếu bản thiết kế với luật của lô:','Design checked against the lot rules:'));box.id='flow-law-check';box.style.fontWeight='600';
+    const ul=document.createElement('ul');ul.style.cssText='font-weight:400;padding-left:18px;margin:4px 0';
+    for(const [ok,text] of rows){const li=document.createElement('li');li.textContent=(ok===true?'✓ ':ok===false?'✗ ':'• ')+text;if(ok===false)li.style.color='#b91c1c';ul.append(li);}
+    box.append(ul);
+    if(state.option==='adu')note(L('ADU nhỏ của phương án này chưa vẽ cùng nhà chính. Sau khi đưa nhà sang 2D, chọn "ADU tách rời" ở mục 3 bước 1 để thiết kế ADU riêng.','The small ADU of this option is not drawn with the house. After sending the house to 2D, pick "Detached ADU" in step 1, section 3 to design the ADU.')).id='flow-adu-note';
   }
   function drawnNote(d){
     const s=d.summary,n=d.plan.stories;
@@ -324,9 +426,7 @@ const AppFlow=(()=>{
       if(d.notes.includes('no-bath-down'))say.push(L('Tầng 1 không có WC vì bạn chỉ chọn 1 phòng tắm.','Floor 1 has no bathroom because only 1 was asked for.'));
       if(!d.setbacks)say.push(L('Chưa trừ khoảng lùi vì chưa tra quy định cho lô này.','Setbacks are not taken off because the rules for this lot were not looked up.'));
       if(say.length)note(say.join(' ')).id='flow-design-note';
-      if(d.cost==null)note(L('Chưa có đơn giá cho ZIP '+(d.zip||'của địa chỉ này')+' nên chưa tính dự toán.','No local rate for ZIP '+(d.zip||'of this address')+', so there is no estimate.')).id='flow-cost-note';
-      else if(d.budget&&d.cost>d.budget)note(L('Dự toán khoảng '+fmt(d.cost)+' (ZIP '+d.zip+'), vượt ngân sách tối đa '+fmt(d.budget)+'. Ngân sách này đủ cho khoảng '+area(d.afford)+'.','The estimate is about '+fmt(d.cost)+' (ZIP '+d.zip+'), over the '+fmt(d.budget)+' budget. That budget covers about '+area(d.afford)+'.'),'warn').id='flow-cost-note';
-      else note(L('Dự toán sơ bộ khoảng ','Rough estimate about ')+fmt(d.cost)+' · ZIP '+d.zip+'.').id='flow-cost-note';
+      lawCheck(d,note);
     }else if(d)note(LayoutSync.why(d),'warn').id='flow-no-plan';
     if(choice&&(!d||meets(choice)))add('template',state.project==='remodel'?L('Bắt đầu từ mẫu cải tạo','Start from the remodel plan'):L('Dùng mẫu có sẵn phù hợp','Use a sample plan that fits'),
       [choice.name,choice.plan.stories+L(' tầng',choice.plan.stories===1?' floor':' floors'),area(choice.floor),choice.beds+L(' phòng ngủ',' bed'),choice.baths+L(' phòng tắm',' bath')].join(' · ')+
@@ -343,5 +443,5 @@ const AppFlow=(()=>{
     if(state.stories==='3')el(foot,'p',L('Bản vẽ 2D và 3D hiện chỉ hỗ trợ tối đa 2 tầng.','The 2D and 3D tools currently support up to 2 stories.'),'warn').id='flow-stories-note';
   }
   // Opening again after a language change closes the detailed lookup and keeps the lot, so a page can check hasLookup() first.
-  return {open,isOpen:()=>!!head?.isConnected,hasLookup:siteOpen};
+  return {open,isOpen:()=>!!head?.isConnected,hasLookup:siteOpen,brief:()=>({area:state.area,stories:state.stories,project:state.project})};
 })();

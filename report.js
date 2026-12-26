@@ -212,6 +212,8 @@ const Report=(()=>{
     if(!g)line(L('Cần xác nhận cơ quan cấp phép và mã khu đất.','Confirm the permitting authority and property district.'));
     if(s.outline)line(L('Thửa đất tự vẽ cần được đo và kiểm tra khoảng lùi riêng.','Verify setbacks separately for a custom outline.'));
     finish();
+    // T10: the budget page follows SHOW_COST (index.html). v1 has no sourced local rates, so it is skipped.
+    if(document.body.classList.contains('show-cost')){
     start(L('Dự toán sơ bộ','Preliminary budget'));
     if(e.total!=null){
       line('ZIP '+s.zip+' · '+e.zipInfo.name);
@@ -232,6 +234,7 @@ const Report=(()=>{
     }
     line(L('Cần xác nhận phạm vi thi công, vật liệu và báo giá nhà thầu trước khi lập ngân sách.','Confirm contractor pricing, material choices and project scope before budgeting.'));
     finish();
+    }
     start(L('Nguồn và bước tiếp theo','References & next steps'));
     line(L('Mở liên kết để kiểm tra văn bản gốc và ngày hiệu lực.','Open a link to check official details and effective dates.'));
     const refs=new Set();

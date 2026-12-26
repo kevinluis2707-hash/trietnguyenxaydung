@@ -192,6 +192,8 @@ const Site=(()=>{
         (data().sources.hints||[]).forEach((h,i)=>{
           if(hints[i]?.status!=='fulfilled'||!hints[i].value)return;
           model.answers[h.overlay]='yes';
+          // The fire map is Very High only; SB 9 excludes Very High, while ADU setbacks apply to High too.
+          if(h.overlay==='fire')model.fireVeryHigh=true;
           step({fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay,L('điểm nằm trong vùng trên bản đồ. Đã điền “Có” ở mục 3.','the point is inside the mapped area. Set to “Yes” in step 3.'),true);
         });
         // T5: FEMA flood zone at the parcel point. A FEMA map is the federal source; the city sets the building rules.
@@ -243,7 +245,7 @@ const Site=(()=>{
     }
     function clearAddress(){
       job.id=token();city.disabled=false;go.disabled=false;
-      Object.assign(model,{point:null,geoid:'',zone:'',apn:'',answers:{},flood:null});city.value='';setPoly(null,'');drawZone();
+      Object.assign(model,{point:null,geoid:'',zone:'',apn:'',answers:{},flood:null,fireVeryHigh:false});city.value='';setPoly(null,'');drawZone();
       steps.replaceChildren();
     }
     address.oninput=()=>{pasteHint.hidden=true;if(model.point||go.disabled||steps.childElementCount)clearAddress();};
@@ -297,8 +299,8 @@ const Site=(()=>{
     canvas.setAttribute('aria-label',L('Sơ đồ ranh đất, vùng có thể xây dựng và khoảng lùi','Diagram of the lot, buildable area and setback'));
     const legend=el(s2,'div',null,'cad-legend');legend.id='site-legend';legend.style.marginBottom='10px';
     const mapBox=el(s2,'div');mapBox.id='site-map-box';mapBox.hidden=true;
-    const mapButton=button(mapBox,L('Xem ranh trên bản đồ USGS','Show the lot on the USGS map'),loadMap);mapButton.id='site-map-load';
-    el(mapBox,'small',L('Bản đồ tải ảnh khu vực này từ USGS và thư viện từ unpkg. Tại đây bản đồ chỉ để xem, không đặt ghim.','The map loads imagery of this area from USGS and a library from unpkg. Here it is view-only and sets no pin.'));
+    const mapButton=button(mapBox,L('Xem ranh trên bản đồ','Show the lot on the map'),loadMap);mapButton.id='site-map-load';
+    el(mapBox,'small',L('Bản đồ tải ảnh chụp của County San Diego (dự phòng: USGS) và thư viện từ unpkg. Tại đây bản đồ chỉ để xem, không đặt ghim.','The map loads County of San Diego imagery (USGS as fallback) and a library from unpkg. Here it is view-only and sets no pin.'));
     const hint=el(s2,'p'),edges=el(s2,'div',null,'row');edges.id='site-edges';
     const roleNames=()=>({'':L('Chưa chọn','Not set'),front:L('Mặt tiền','Front'),side:L('Cạnh bên','Interior side'),rear:L('Phía sau','Rear'),street:L('Cạnh giáp đường','Street side')});
     function setPoly(poly,origin,front=-1,ring=null){
@@ -446,7 +448,7 @@ const Site=(()=>{
       edges:L('Đặt loại cho mọi cạnh, gồm một mặt tiền và một phía sau. Lô tam giác hoặc hai mặt tiền cần kiểm riêng.','Set every edge, with one front and one rear. Triangular and double-fronted lots need separate review.'),
       steep:L('Cho biết hơn nửa lô có phải sườn dốc đứng không.','State whether steep hillsides cover more than half of the lot.'),
       steepArea:L('Lô dốc đứng: cần diện tích phần không dốc để tính tổng sàn.','Steep lot: the non-steep area is needed for the floor limit.'),
-      fire:L('Cho biết lô có nằm trong vùng nguy cơ cháy cao không.','State whether the lot is in a high fire hazard zone.'),height:L('Nhập chiều cao dự kiến.','Enter the planned height.'),
+      fire:L('Cho biết lô có nằm trong vùng nguy cơ cháy cao hoặc rất cao (High / Very High) không.','State whether the lot is in a High or Very High fire hazard zone.'),height:L('Nhập chiều cao dự kiến.','Enter the planned height.'),
       residentialNext:L('Cho biết ADU cao hơn 16 ft có giáp đất ở không.','State whether an ADU over 16 ft abuts residential property.'),
       coastalHeight:L('Cho biết lô có trong vùng giới hạn chiều cao ven biển không.','State whether the coastal height limit applies.'),
       ...blocks(),
@@ -517,7 +519,8 @@ const Site=(()=>{
         else if(blocked)el(out,'p',paused(r),'warn');
         else if(!model.point)el(out,'p',L('Ranh tự nhập. Mã khu chỉ dùng để tính thử.','Pasted boundary. Zoning is unconfirmed and for estimates only.'),'warn');
         else if(scenario())el(out,'p',L('Chỉ tính thử. Chưa xác nhận quy hoạch của thửa đất. Có thể vẽ thử ở 2D, đối chiếu mã ở mục 3 trước khi dùng kết quả.','Simulation only. Parcel zoning is unconfirmed. You can sketch in 2D; check the code in step 3 before relying on it.'),'warn');
-        else el(out,'small',L('Mã khu do người dùng đối chiếu: ','Zone checked by user: ')+entered);
+        // T12: say where the confirmation came from (the person's ZAPP entry or the City map), never a blank.
+        else el(out,'small',entered?L('Mã khu bạn đã đối chiếu trên ZAPP: ','Zone you checked on ZAPP: ')+entered:L('Mã khu ','Zone ')+model.zone+L(' đã được bản đồ quy hoạch của thành phố xác nhận cho thửa này.',' is confirmed for this parcel by the City zoning map.'));
       }
       const none=L('chưa tính','not calculated'),val=(n,f)=>n==null?none:f(n);
       if(r.lotArea){
@@ -564,7 +567,7 @@ const Site=(()=>{
         const box=el(out,'details');el(box,'summary',L('Nguồn luật','Sources')+' ('+r.sources.length+')');
         for(const s of r.sources){
           const meta=j.sources.sources[s.id],p=el(box,'p'),a=el(p,'a',s.section+' · '+L('bản ','edition ')+meta.edition+' ↗');
-          a.href=meta.url+'#page='+s.page;a.target='_blank';a.rel='noopener';
+          a.href=meta.url+'#page='+parseInt(s.page,10);a.target='_blank';a.rel='noopener';
         }
       }
       // An unconfirmed zone may go as a simulation. A conflict or a check still running may not.
@@ -619,8 +622,8 @@ const Site=(()=>{
         zone:j&&r.zone?j.name+' '+r.zone:'',zoneCode:r.zone,apn:model.apn,lotArea:r.lotArea??Parcel.surface(model.poly),buildableArea:r.envelopeArea,
         lotRing:mapRing,envelopeRing:Buildable.toLngLat(r.envelope,mapRing),unconfirmed:!zoneChecked(),missing:[...r.missing],
         site:point?{lat:point.lat,lng:point.lng,label:''}:null,service:model.service,heightFt:model.heightFt,
-        limits:{adu:r.adu,maxFloor:r.maxFloor,maxFootprint:r.maxFootprint,garageExclusion:r.garageExclusion},
-        risks:{flood:model.flood||null,fire:model.answers.fire||'',coastal:model.answers.coastal||'',coastalHeight:model.answers.coastalHeight||'',steep:model.answers.steep||''},
+        limits:{adu:r.adu,maxFloor:r.maxFloor,maxFootprint:r.maxFootprint,garageExclusion:r.garageExclusion,envelopeArea:r.envelopeArea,maxHeight:r.maxHeight,far:r.far},
+        risks:{flood:model.flood||null,fire:model.answers.fire||'',fireVeryHigh:!!model.fireVeryHigh&&model.answers.fire==='yes',coastal:model.answers.coastal||'',coastalHeight:model.answers.coastalHeight||'',steep:model.answers.steep||''},
         zoneSource:entered&&entered===model.zone?'zapp':cityOk()?'city':''};
     }
     drawEdges();drawZone();update();address.focus();

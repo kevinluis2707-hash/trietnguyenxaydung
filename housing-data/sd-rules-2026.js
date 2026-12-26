@@ -22,7 +22,7 @@
       insideExisting: 1, attachedOrDetached: 1, jadu: 1,
       vi: 'Lô có một nhà ở: được 1 ADU nằm trong nhà hoặc trong công trình phụ có sẵn, cộng 1 ADU gắn liền hoặc tách rời, cộng 1 JADU.',
       en: 'A lot with one house may have 1 ADU inside the house or an existing accessory structure, plus 1 attached or detached ADU, plus 1 JADU.',
-      source: src(A, '§141.0302(b)(1), (c)(1)', 3)
+      source: src(A, '§141.0302(b)(1), (c)(1)', '3, 8')
     },
     notWithSb9: {
       vi: 'Không được xây ADU hoặc JADU trên lô đã dùng quy định SB 9 (Ch.14 Art.3 Div.13), trừ trường hợp ở §143.1305(c)(1).',
@@ -80,7 +80,7 @@
       waivedIf: ['adu<=500', 'historicDistrict', 'attached', 'permitParkingDistrict', 'carShareWithinOneBlock'],
       vi: 'Chỉ ở Beach Impact Area và ngoài khu ưu tiên giao thông công cộng mới cần 1 chỗ đậu xe cho mỗi ADU. Không cần nếu ADU từ 500 sq ft trở xuống, nằm trong khu di tích, gắn liền với nhà hoặc công trình phụ, nằm trong khu đậu xe có giấy phép, hoặc có xe chia sẻ trong vòng một dãy phố.',
       en: 'Only in the Beach Impact Area and outside a transit priority area is 1 space per ADU required. It is waived for an ADU of 500 sq ft or less, in a designated historical district, attached to the house or an accessory structure, in a residential permit parking district, or with a car share vehicle within one block.',
-      source: src(A, '§141.0302(b)(10)(A)-(B)', 6)
+      source: src(A, '§141.0302(b)(10)(A)-(B)', '6-7')
     }
   };
 
@@ -113,9 +113,9 @@
       en: 'Needs a cooking facility with appliances, a food preparation counter and storage cabinets of reasonable size.',
       source: src(A, '§141.0302(c)(6)', 9) },
     ownerOccupancy: { required: true, check: 'ask',
-      vi: 'Chủ nhà phải sống trong nhà chính hoặc trong JADU. JADU không được bán riêng. Phải ký thỏa thuận với Thành phố và đăng ký tại Văn phòng Lục sự Quận trước khi được cấp giấy phép xây dựng.',
-      en: 'The owner must live in the house or the JADU. The JADU cannot be sold separately. An agreement with the City must be recorded with the County Recorder before the building permit.',
-      source: src(A, '§141.0302(c)(1)(D)-(F)', 8) },
+      vi: 'Chủ nhà phải sống trong nhà chính hoặc trong JADU. JADU không được bán riêng. Phải ký thỏa thuận với Thành phố và đăng ký tại Văn phòng Lục sự Quận trước khi được cấp giấy phép xây dựng. Cơ quan nhà nước, quỹ đất và tổ chức nhà ở đủ điều kiện được miễn.',
+      en: 'The owner must live in the house or the JADU. The JADU cannot be sold separately. An agreement with the City must be recorded with the County Recorder before the building permit. Government agencies, land trusts and qualified housing organizations are exempt.',
+      source: src(A, '§141.0302(c)(1)(D)-(G)', '8-9') },
     parking: {
       required: false, replaceAttachedGarage: false,
       exception: { area: 'beachImpactOutsideTPA', check: 'city' },
@@ -136,7 +136,7 @@
     },
     // Each exclusion is a reason the SB 9 rules do not apply. The app checks the ones it has maps for and asks about the rest.
     exclusions: [
-      { id: 'farmland', check: 'city', vi: 'Đất nông nghiệp chính hoặc quan trọng cấp bang.', en: 'Prime farmland or farmland of statewide importance.', source: src(D, '§143.1303(b)(1)(A)', 1) },
+      { id: 'farmland', check: 'city', vi: 'Đất nông nghiệp chính, đất nông nghiệp quan trọng cấp bang, hoặc đất được cử tri địa phương khoanh vùng bảo vệ nông nghiệp.', en: 'Prime farmland, farmland of statewide importance, or land zoned for agricultural protection by a local ballot measure.', source: src(D, '§143.1303(b)(1)(A)', 1) },
       { id: 'wetlands', check: 'city', vi: 'Đất ngập nước.', en: 'Wetlands.', source: src(D, '§143.1303(b)(1)(B)', 2) },
       { id: 'veryHighFire', check: 'map', unless: 'CBC Chapter 7A', vi: 'Vùng nguy cơ cháy Very High, trừ khi xây theo Chương 7A Bộ luật Xây dựng California.', en: 'Very High Fire Hazard Severity Zone, unless built to California Building Code Chapter 7A.', source: src(D, '§143.1303(b)(1)(C)', 2) },
       { id: 'hazardousWaste', check: 'city', vi: 'Khu chất thải nguy hại đã được liệt kê, trừ khi đã được cơ quan bang cho phép dùng làm nhà ở.', en: 'A listed hazardous waste site, unless cleared by the State for residential use.', source: src(D, '§143.1303(b)(1)(D)', 2) },
@@ -152,8 +152,8 @@
     twoUnits: {
       maxUnitsPerLot: { value: 2, source: src(D, '§143.1310(a)(1)', 6) },
       guaranteedUnitSqFt: { value: 800,
-        vi: 'Được bảo đảm tối đa 2 căn, mỗi căn đến 800 sq ft, kể cả khi chưa đạt một số quy định của khu. Vẫn phải theo FAR, trừ trường hợp công trình có sẵn đã vượt FAR hoặc còn dưới 800 sq ft so với FAR.',
-        en: 'Up to 2 units of up to 800 sq ft each are guaranteed even if some zone rules are not met. FAR still applies, except where an existing structure already exceeds FAR or is less than 800 sq ft under it.',
+        vi: 'Được phép tối đa 2 căn, mỗi căn tối đa 800 sq ft, kể cả khi chưa đạt một số quy định của khu. Vẫn phải theo FAR; nếu công trình có sẵn đã vượt FAR hoặc còn dưới 800 sq ft so với FAR thì vẫn được một căn thứ hai đến 800 sq ft.',
+        en: 'Up to 2 units of at most 800 sq ft each are allowed even if some zone rules are not met. FAR still applies; if an existing structure already exceeds FAR or is less than 800 sq ft under it, a second unit of up to 800 sq ft is still allowed.',
         source: src(D, '§143.1310(b)', 8) },
       setbacks: {
         convertedExisting: 0,
@@ -165,13 +165,13 @@
         en: 'An existing structure converted to a unit needs no setback. New units follow the zone front and street side setbacks. Interior side and rear: one story up to 16 ft may be 0 ft; taller or multi-story may be 0 ft unless next to a residential lot, then 4 ft.',
         source: src(D, '§143.1310(a)(2)', 6) },
       parking: {
-        vi: 'Trong Sustainable Development Area hoặc khu ưu tiên giao thông công cộng: không cần chỗ đậu xe. Ngoài các khu đó: 2 căn đầu không cần; căn thứ 3 và thứ 4 mỗi căn 1 chỗ. Ở Beach Impact Area: mỗi căn 1 chỗ, trừ khi có xe chia sẻ trong vòng một dãy phố.',
-        en: 'Inside a Sustainable Development Area or transit priority area: no parking. Outside: none for the first 2 units, 1 space each for the 3rd and 4th. In the Beach Impact Area: 1 space per unit unless there is a car share within one block.',
-        check: 'city', source: src(D, '§143.1310(a)(3)', 6) },
+        vi: 'Trong Sustainable Development Area hoặc khu ưu tiên giao thông công cộng: không cần chỗ đậu xe. Ngoài các khu đó: 2 căn đầu không cần, căn thứ 3 và thứ 4 mỗi căn 1 chỗ; nếu còn nằm trong Beach Impact Area thì mỗi căn 1 chỗ, trừ khi có xe chia sẻ trong vòng một dãy phố.',
+        en: 'Inside a Sustainable Development Area or transit priority area: no parking. Outside them: none for the first 2 units, 1 space each for the 3rd and 4th; if also in the Beach Impact Area, 1 space per unit unless a car share is within one block.',
+        check: 'city', source: src(D, '§143.1310(a)(3)', '6-7') },
       withAdus: { maxAdus: 2, maxTotalUnits: 4,
-        vi: 'Chỉ dùng phần 2 căn (không tách thửa): được thêm tối đa 2 ADU, tổng cộng không quá 4 căn trên lô.',
-        en: 'Using only the two-unit rule (no lot split): up to 2 ADUs may be added, never more than 4 units in total.',
-        source: src(D, '§143.1305(c)(1)', 4) }
+        vi: 'Chỉ dùng phần 2 căn (không tách thửa): được thêm tối đa 2 ADU gắn liền hoặc tách rời (không có JADU), tổng cộng không quá 4 căn trên lô.',
+        en: 'Using only the two-unit rule (no lot split): up to 2 attached or detached ADUs (no JADU) may be added, never more than 4 units in total.',
+        source: src(D, '§143.1305(c)(1)', '4-5') }
     },
     lotSplit: {
       minShareOfOriginal: { value: 0.40, source: src(D, '§143.1315(f)(1)(A)', 10) },
@@ -213,8 +213,8 @@
   sd.sources.sources['sdmc-132-05'].retrieved = '2026-12-25';
   sd.coastal = {
     permit: {
-      vi: 'Trong lớp phủ ven biển, công trình không được miễn thường cần Coastal Development Permit (Process Two hoặc Three). Phần nằm trong thẩm quyền của Coastal Commission thì Coastal Commission cấp.',
-      en: 'In the Coastal Overlay Zone, development that is not exempt usually needs a Coastal Development Permit (Process Two or Three). Inside Coastal Commission jurisdiction, the Coastal Commission issues it.',
+      vi: 'Trong lớp phủ ven biển, công trình không được miễn thường cần Coastal Development Permit (Process Two hoặc Three). Nếu dự án nằm một phần hoặc toàn bộ trong thẩm quyền của Coastal Commission hoặc Deferred Certification Area, Coastal Commission và Thành phố mỗi bên cấp phép cho phần của mình.',
+      en: 'In the Coastal Overlay Zone, development that is not exempt usually needs a Coastal Development Permit (Process Two or Three). If the project is partly or wholly in Coastal Commission jurisdiction or the Deferred Certification Area, the Commission and the City each issue a permit for their part.',
       source: src('sdmc-132-04', '§132.0402(b), Table 132-04A', 2)
     },
     viewCorridor: {
@@ -224,21 +224,39 @@
       check: 'map', source: src('sdmc-132-04', '§132.0403(b)', 4)
     },
     seaLevelRise: {
-      vi: 'Nhà mới trong vùng nước biển dâng tương lai (75 năm) phải theo quy định chống lũ và chủ nhà phải ký cam kết; không được xây kè cứng bảo vệ.',
-      en: 'New homes in a future sea level rise area (75-year horizon) must meet flood rules and the owner must sign an acknowledgment; hard shoreline armoring is not allowed.',
+      vi: 'Nhà mới nằm ngoài vùng ngập lụt đặc biệt (FEMA) nhưng trong vùng nước biển dâng tương lai (75 năm) phải theo quy định chống lũ §143.0146(c) và chủ nhà phải ký cam kết; không được xây kè cứng bảo vệ.',
+      en: 'New homes outside a Special Flood Hazard Area but in a future sea level rise area (75-year horizon) must meet the §143.0146(c) flood rules and the owner must sign an acknowledgment; hard shoreline armoring is not allowed.',
       check: 'city', source: src('sdmc-132-04', '§132.0404(a)', 5)
     },
     heightLimit: {
       maxFt: 30,
       vi: 'Trong vùng giới hạn chiều cao ven biển, không công trình hay phần cơi nới nào được cao quá 30 ft. Chỉ cử tri mới sửa được luật này.',
       en: 'In the Coastal Height Limit area, no building or addition may be taller than 30 ft. Only the voters can change this rule.',
-      source: src('sdmc-132-05', '§132.0505(a)', 3)
+      source: src('sdmc-132-05', '§132.0505(a), (i)', '3-4')
     },
     pendingAmendment: {
       vi: 'Sửa đổi O-22141 (hiệu lực 29-10-2026) chưa áp dụng trong lớp phủ ven biển cho đến khi Coastal Commission chứng nhận. Cần xác minh với thành phố.',
       en: 'Amendment O-22141 (effective 10-29-2026) does not apply in the Coastal Overlay Zone until the Coastal Commission certifies it. Verify with the City.',
       check: 'city', source: src('sdmc-132-05', '§132.0505, Editor\'s Note', 4)
     }
+  };
+
+  // JADUs are not a permitted use in any RM zone (Table 131-04B, p.20). Added after the independent review.
+  sd.jadu.notInRm = { vi: 'JADU không được phép ở các khu RM (Bảng 131-04B ghi "–" cho mọi khu RM).', en: 'JADUs are not a permitted use in RM zones (Table 131-04B shows "–" for every RM zone).', source: src('sdmc-131-04', '§131.0422, Table 131-04B', 20) };
+  // Coastal Overlay Zone: recent ADU and SB 9 amendments are not in force there until the Coastal Commission certifies them.
+  sd.coastal.aduAmendments = { vi: 'Các sửa đổi gần đây của luật ADU (O-21989, O-22109) chưa áp dụng trong lớp phủ ven biển cho tới khi Coastal Commission chứng nhận; có thể quy định cũ vẫn áp dụng. Cần xác minh với thành phố.', en: 'Recent ADU amendments (O-21989, O-22109) do not apply in the Coastal Overlay Zone until the Coastal Commission certifies them; older rules may apply. Verify with the City.', check: 'city', source: src('sdmc-141-03', '§141.0302, Editor\'s Note', 20) };
+  sd.coastal.sb9Amendments = { vi: 'Các sửa đổi O-22109 của luật SB 9 chưa áp dụng trong lớp phủ ven biển cho tới khi Coastal Commission chứng nhận; có thể quy định cũ vẫn áp dụng. Cần xác minh với thành phố.', en: 'The O-22109 amendments to the SB 9 rules do not apply in the Coastal Overlay Zone until the Coastal Commission certifies them; older rules may apply. Verify with the City.', check: 'city', source: src('sdmc-143-13', '§143.1303, §143.1305, §143.1310, Editor\'s Notes', '4-5, 8') };
+
+  sd.coastal.existingConversion = { vi: 'Trong lớp phủ ven biển, gara hoặc công trình có sẵn chỉ được chuyển thành ADU hoặc JADU nếu công trình đó đạt các quy định về đất ngập nước, vách đá ven biển, bãi biển và quy định bổ sung của lớp phủ ven biển (§132.0403).', en: 'In the Coastal Overlay Zone, an existing garage or structure may only become an ADU or JADU if it meets the wetland, coastal bluff, coastal beach and Coastal Overlay supplemental regulations (§132.0403).', check: 'city', source: src('sdmc-141-03', '§141.0302(a)(7)(A)', 2) };
+
+  // Attached ADU: an ADU joined to the primary dwelling. Same ADU code section; the differences are counted here.
+  sd.aduAttached = {
+    count: { vi: 'Lô một nhà ở được 1 ADU gắn liền hoặc tách rời (ngoài ADU làm trong nhà hay công trình phụ sẵn có).', en: 'A single-dwelling lot may have 1 attached or detached ADU (besides an ADU inside the house or an existing accessory structure).', source: src('sdmc-141-03', '§141.0302(b)(1)(B)', 3) },
+    floorArea: { minSqFt: 150, maxSqFt: 1200, vi: 'ADU gắn liền rộng từ 150 đến 1,200 sq ft.', en: 'An attached ADU is 150 to 1,200 sq ft.', source: src('sdmc-141-03', '§141.0302(b)(7)(A)-(B)', 4) },
+    small: { maxSqFt: 800, vi: 'ADU gắn liền từ 800 sq ft trở xuống không bị tính FAR, mật độ xây dựng, khoảng lùi trước và diện tích sân trống tối thiểu.', en: 'An attached ADU of 800 sq ft or less is not subject to FAR, lot coverage, the front setback or minimum open space.', source: src('sdmc-141-03', '§141.0302(b)(4)', 4) },
+    insideHouse: { vi: 'ADU làm bên trong nhà ở (có sẵn hoặc xây mới) không có giới hạn diện tích tối đa.', en: 'An ADU built within an existing or proposed house has no maximum floor area.', source: src('sdmc-141-03', '§141.0302(b)(7)(C)', 4) },
+    parking: { required: false, vi: 'ADU gắn liền không phải làm chỗ đậu xe, kể cả trong Beach Impact Area.', en: 'An attached ADU needs no parking space, even in the Beach Impact Area.', source: src('sdmc-141-03', '§141.0302(b)(10)(A)-(B)(iii)', 7) },
+    setbacks: { vi: 'Khoảng lùi cho công trình ADU: lùi trước theo khu (ADU từ 800 sq ft trở xuống không cần lùi trước); lùi bên giáp đường 4 ft hoặc theo khu, lấy số nhỏ hơn; lùi bên và sau theo chiều cao ADU và vùng cháy.', en: 'ADU setbacks: front per the zone (none for an ADU of 800 sq ft or less); street side 4 ft or the zone setback, whichever is less; interior side and rear depend on ADU height and fire zone.', source: src('sdmc-141-03', '§141.0302(b)(9)', 5) }
   };
 
   // Correction: the 400 sq ft garage exclusion for RS-1-8..14 is in §131.0446(b) on p.66, not in Table 131-04D (p.35).
@@ -268,6 +286,6 @@
     { id: 'fixtures', maxHeightIn: 69, vi: 'Đồ đạc di động; quầy, kệ, vách ngăn cao không quá 5 ft 9 in.', en: 'Movable fixtures; counters, racks and partitions not over 5 ft 9 in.', source: src(P, '§129.0203(a)(4)', 2) },
     { id: 'smallRepair', maxValueUsd: 1000, vi: 'Sửa chữa bảo trì thay vật liệu tương tự, tổng giá trị không quá $1,000 và không đụng tới điện hay cơ khí. Không bao gồm thêm mới hay thay đổi kết cấu, lối thoát hiểm hoặc thiết bị cố định.', en: 'Maintenance repairs with similar materials, total value not over $1,000 and not affecting electrical or mechanical work. Not any addition or change to construction, exits or permanent fixtures.', source: src(P, '§129.0203(a)(17)', 3) },
     { id: 'reroof', vi: 'Thay lớp phủ mái khi không thay đổi kết cấu mái.', en: 'Renewing roof coverings when the roof structure is not altered.', source: src(P, '§129.0203(a)(16)', 3) },
-    { id: 'windowsDoors', vi: 'Thay cửa sổ, cửa đi bên ngoài trong đúng ô cửa cũ ở nhà một hoặc hai hộ, khi không phải sửa lớp chống thời tiết của tường, cửa không bắt buộc chống cháy, và không sửa khung ô cửa.', en: 'Replacing exterior windows and doors in existing openings of one- and two-family homes, when the weather-resistive envelope is untouched, the units need not be fire-rated, and rough openings are unchanged.', source: src(P, '§129.0203(a)(21)', 4) }
+    { id: 'windowsDoors', vi: 'Thay cửa sổ, cửa đi bên ngoài trong đúng ô cửa cũ ở nhà một hoặc hai hộ tách riêng hoặc nhà phố (townhouse), khi không phải sửa lớp chống thời tiết của tường, cửa không bắt buộc chống cháy, và không sửa khung ô cửa.', en: 'Replacing exterior windows and doors in existing openings of detached one- and two-family dwellings or townhouses, when the weather-resistive envelope is untouched, the units need not be fire-rated, and rough openings are unchanged.', source: src(P, '§129.0203(a)(21)', 4) }
   ];
 })();

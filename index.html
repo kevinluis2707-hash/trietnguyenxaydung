@@ -564,6 +564,23 @@
       border-color: var(--cobalt);
     }
 
+    /* T10: v1 shows no cost estimates (the local rates have no source). Flip SHOW_COST to bring them back. */
+    body:not(.show-cost) .cost-only{display:none!important}
+    /* T15: simpler 2D/3D workspace */
+    .cad-fold{border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:8px 10px}
+    .cad-fold>summary{cursor:pointer;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.75;list-style:none}
+    .cad-fold>summary::before{content:'▸ ';}
+    .cad-fold[open]>summary::before{content:'▾ ';}
+    .cad-fold[open]>summary{margin-bottom:8px}
+    .tool-more{position:relative;display:inline-block}
+    .tool-more>summary{list-style:none;cursor:pointer}
+    #design-tools .tool-more>summary{font:600 12px/1.4 Inter,Arial,sans-serif;border:1px solid #8da1c555;padding:7px 10px;border-radius:9px}
+    #design-tools .tool-more[open]>summary{border-color:#2563eb}
+    .tool-more>summary::-webkit-details-marker{display:none}
+    .tool-more-menu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;display:grid;gap:4px;min-width:170px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 10px 30px #0f172a33}
+    .tool-more-menu button{width:100%;text-align:left}
+    #cad-guide{display:none!important}
+    [aria-label="Ánh sáng"],[aria-label="Lighting"],[aria-label="Đổi ánh sáng"],[aria-label="Change lighting"]{display:none!important}
     /* Photo gallery that replaced the 3D neighborhood (T14) */
     #house-gallery{position:absolute;inset:0;overflow-y:auto;padding:72px 16px 40px;background:#f6f4ef;color:#1e293b}
     #house-gallery .g-wrap{max-width:1180px;margin:0 auto}
@@ -1279,7 +1296,7 @@
           <div id="ws2-code-list" class="space-y-1.5"></div>
           <p
             class="ref-disclaimer text-[11px] leading-snug opacity-75 px-2.5 py-2 rounded-lg bg-slate-500/10 border border-slate-500/15">
-            Kết quả quy chuẩn và dự toán chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
+            Kết quả kiểm tra quy chuẩn chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
         </div>
 
         <!-- TAB E: ẢNH DỰ ÁN (điền đường dẫn ảnh vào LOT_PHOTOS trong script) -->
@@ -1319,7 +1336,7 @@
           <div id="ws2-cost-breakdown" class="space-y-1.5"></div>
           <p
             class="ref-disclaimer text-[11px] leading-snug opacity-75 px-2.5 py-2 rounded-lg bg-slate-500/10 border border-slate-500/15">
-            Kết quả quy chuẩn và dự toán chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
+            Kết quả kiểm tra quy chuẩn chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
           <button data-lead="ws2-cost"
             class="lead-open cta-btn w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer">Gửi yêu cầu báo giá
             chính xác cho lô này →</button>
@@ -1349,28 +1366,7 @@
       <aside
         class="w-full lg:w-[260px] shrink-0 order-2 lg:order-none border-r border-slate-500/15 p-3 overflow-y-auto thin-scroll space-y-4 bg-white/75 dark:bg-slate-900/75">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Mẫu khởi tạo nhanh</div>
-          <div class="grid grid-cols-1 gap-1.5">
-            <button
-              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
-              data-tpl="adu">ADU Độc lập · 808 sf</button>
-            <button
-              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
-              data-tpl="jadu">JADU Gara · 468 sf</button>
-            <button
-              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
-              data-tpl="addition">Cơi nới Addition · 1,544 sf</button>
-            <button
-              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
-              data-tpl="villa">Biệt thự Mới · 2,016 sf</button>
-            <button
-              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
-              data-tpl="remodel">Cải tạo Open-Concept</button>
-          </div>
-        </div>
-
-        <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Thêm hạng mục không gian</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Thêm phòng</div>
           <div class="grid grid-cols-2 gap-1.5">
             <button
               class="add-rm px-2 py-1.5 rounded-lg border border-slate-500/20 hover:border-blue-500 text-[11px] font-semibold cursor-pointer"
@@ -1396,24 +1392,8 @@
           </div>
         </div>
 
-        <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lớp hiển thị Bản vẽ 2D</div>
-          <div class="space-y-1.5 text-[11.5px] font-semibold">
-            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
-              <span>Kiến trúc (Tường/Cửa)</span><input id="cad-l-arch" type="checkbox" class="sw" checked />
-            </label>
-            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
-              <span>Kết cấu (Cột/Dầm LVL)</span><input id="cad-l-struct" type="checkbox" class="sw" checked />
-            </label>
-            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
-              <span>Hệ thống MEP (Điện/Nước)</span><input id="cad-l-mep" type="checkbox" class="sw" checked />
-            </label>
-            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
-              <span>Vùng xây &amp; khoảng lùi</span><input id="cad-l-sb" type="checkbox" class="sw" checked />
-            </label>
-          </div>
-        </div>
-
+        <details class="cad-fold" open>
+          <summary>Lô đất &amp; kiểm tra luật</summary>
         <div class="p-2.5 rounded-xl bg-slate-500/10 space-y-1.5">
           <label for="cad-zone" class="text-[11px] font-bold">Khu quy hoạch mẫu</label>
           <select id="cad-zone" class="hud-select"><option value="">Chưa xác định</option></select>
@@ -1436,6 +1416,44 @@
           <button type="button" hidden id="cad-shift" class="w-full rounded-lg bg-blue-600 text-white text-xs font-semibold p-2">Dịch nhà và gara</button>
           <a id="cad-guide" class="block text-[11px] underline" target="_blank" rel="noopener" href="guides/index.html">Tra cứu quy định 10 thành phố ↗</a>
         </div>
+        </details>
+        <details class="cad-fold">
+          <summary>Mẫu nhanh</summary>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button
+              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
+              data-tpl="adu">ADU Độc lập · 808 sf</button>
+            <button
+              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
+              data-tpl="jadu">JADU Gara · 468 sf</button>
+            <button
+              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
+              data-tpl="addition">Cơi nới Addition · 1,544 sf</button>
+            <button
+              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
+              data-tpl="villa">Biệt thự Mới · 2,016 sf</button>
+            <button
+              class="tpl-btn text-left px-2.5 py-2 rounded-xl border border-slate-500/15 hover:border-blue-500 bg-slate-500/5 text-xs font-semibold cursor-pointer"
+              data-tpl="remodel">Cải tạo Open-Concept</button>
+          </div>
+        </details>
+        <details class="cad-fold">
+          <summary>Lớp hiển thị</summary>
+          <div class="space-y-1.5 text-[11.5px] font-semibold">
+            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
+              <span>Kiến trúc (Tường/Cửa)</span><input id="cad-l-arch" type="checkbox" class="sw" checked />
+            </label>
+            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
+              <span>Kết cấu (Cột/Dầm LVL)</span><input id="cad-l-struct" type="checkbox" class="sw" checked />
+            </label>
+            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
+              <span>Hệ thống MEP (Điện/Nước)</span><input id="cad-l-mep" type="checkbox" class="sw" checked />
+            </label>
+            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-500/10 cursor-pointer">
+              <span>Vùng xây &amp; khoảng lùi</span><input id="cad-l-sb" type="checkbox" class="sw" checked />
+            </label>
+          </div>
+        </details>
       </aside>
 
       <!-- Center: Parcel Summary Strip + HiDPI HTML5 2D CAD Canvas -->
@@ -1492,7 +1510,7 @@
 
         <!-- Global Building Specs -->
         <div class="space-y-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60">Thông số Kết cấu &amp; Kiến trúc</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider opacity-60">Công trình</div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="text-[10px] font-semibold opacity-70">Loại dịch vụ</label>
@@ -1511,6 +1529,10 @@
                 <option value="2">2 Tầng</option>
               </select>
             </div>
+          </div>
+          <details class="cad-fold">
+            <summary>Thông số kỹ thuật</summary>
+          <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="text-[10px] font-semibold opacity-70">Kiểu mái</label>
               <select id="cad-roof" class="hud-select mt-0.5">
@@ -1536,7 +1558,7 @@
                 <option value="Khung thép lai Moment Frame">Khung thép lai Moment Frame</option>
               </select>
             </div>
-            <div class="col-span-2">
+            <div class="col-span-2 cost-only">
               <label class="text-[10px] font-semibold opacity-70">Mã ZIP California</label>
               <select id="cad-zip" class="hud-select font-mono-tech mt-0.5">
                 <option value="90210">90210 — Los Angeles (1.28x)</option>
@@ -1554,6 +1576,7 @@
             <span>Solar PV + Pin lưu trữ JA12</span>
             <input id="cad-solar" type="checkbox" class="sw" checked />
           </label>
+          </details>
         </div>
 
         <!-- Live Compliance & Pricing Card -->
@@ -1563,7 +1586,7 @@
             <span id="cad-total-sf" class="font-mono-tech font-bold text-sm text-blue-400">0 sq ft</span>
           </div>
           <div id="cad-status-badges" class="flex flex-wrap gap-1.5"></div>
-          <div class="border-t border-slate-700 pt-2 flex items-baseline justify-between">
+          <div class="cost-only border-t border-slate-700 pt-2 flex items-baseline justify-between">
             <span class="text-[11px] text-slate-300">Dự toán ZIP:</span>
             <span id="cad-est-cost" class="font-mono-tech text-lg font-extrabold text-emerald-400">$0</span>
           </div>
@@ -1632,7 +1655,7 @@
       <div class="panel-hide p-3 border-t border-slate-500/15 grid grid-cols-2 gap-2">
         <p
           class="ref-disclaimer col-span-2 text-[11px] leading-snug opacity-75 px-2.5 py-2 rounded-lg bg-slate-500/10 border border-slate-500/15">
-          Kết quả quy chuẩn và dự toán chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
+          Kết quả kiểm tra quy chuẩn chỉ để tham khảo, không thay thế thẩm định chính thức.</p>
         <button data-lead="ws3-3d"
           class="lead-open cta-btn col-span-2 py-2.5 rounded-xl text-xs font-bold cursor-pointer">Gửi thiết kế này để
           nhận báo giá →</button>
@@ -2033,14 +2056,14 @@
     })[g.city]||g.scope,g.scope);
     const EN = {
       'Đã lưu thay đổi!': 'Changes saved!',
-      '1. Khu phố 3D': '1. 3D Neighborhood', '1. Mẫu nhà': '1. Home ideas', 'Mẫu nhà': 'Home ideas', '2. Thiết kế 2D → 3D': '2. 2D → 3D Design', 'Khu phố': 'Homes', '2. Studio Căn nhà': '2. House Studio', '3. Thiết kế 2D → 3D': '3. 2D → 3D Design',
+      '1. Khu phố 3D': '1. 3D Neighborhood', '1. Mẫu nhà': '1. Home ideas', 'Thêm phòng': 'Add rooms', 'Lô đất & kiểm tra luật': 'Lot & rule check', 'Mẫu nhanh': 'Quick templates', 'Lớp hiển thị': 'Layers', 'Thông số kỹ thuật': 'Technical specs', 'Công trình': 'Project', 'Mẫu nhà': 'Home ideas', '2. Thiết kế 2D → 3D': '2. 2D → 3D Design', 'Khu phố': 'Homes', '2. Studio Căn nhà': '2. House Studio', '3. Thiết kế 2D → 3D': '3. 2D → 3D Design',
       'Ngày': 'Day', 'Hoàng hôn': 'Sunset', 'Đêm': 'Night', 'Đổi ánh sáng': 'Change lighting', 'Ánh sáng': 'Lighting',
       'Thiết kế ngôi nhà mơ ước — xem 3D trước khi xây': 'Design your dream home — see it in 3D before you build',
       'Khám phá khu phố mẫu, xoay từng căn nhà, xem dự toán và nhận tư vấn miễn phí từ kỹ sư của chúng tôi.': 'Explore the model neighborhood, rotate every home, see instant estimates and get a free consultation from our engineers.',
       'Khám phá khu phố →': 'Explore the neighborhood →', 'Nhận tư vấn miễn phí': 'Get a free consultation',
       'Ảnh': 'Photos', 'Ảnh dự án thực tế': 'Real project photos', 'Muốn ngôi nhà như thế này — Nhận tư vấn': 'I want a home like this — Get a consultation',
       'Nhận mã ưu đãi, lưu thiết kế và được ưu tiên lịch tư vấn.': 'Get your offer code, save designs and get priority consultations.',
-      'Kết quả quy chuẩn và dự toán chỉ để tham khảo, không thay thế thẩm định chính thức.': 'Code compliance and cost estimate results are for reference only and do not replace official review.',
+      'Kết quả kiểm tra quy chuẩn chỉ để tham khảo, không thay thế thẩm định chính thức.': 'Code check results are for reference only and do not replace official review.',
       'Nhận tư vấn & báo giá': 'Free consultation', 'Tư vấn': 'Consult', 'Đăng ký nhận ưu đãi': 'Join for offers', 'Hoàn tác': 'Undo', 'WC': 'Bath',
       'Diện tích đất': 'Lot area', 'Diện tích xây dựng': 'Buildable area', 'Ranh đất thực tế': 'Actual lot boundary',
       'Vùng có thể xây dựng': 'Buildable area', 'Khoảng lùi': 'Setback', 'Tính vùng xây': 'Buildable',
@@ -3210,6 +3233,8 @@
 
     // T14: the 3D neighborhood is no longer shown. It stays defined for the code that refers to it, outside the scene.
     const SHOWCASE = false;
+    const SHOW_COST = false;
+    document.body.classList.toggle('show-cost', SHOW_COST);
     if (!SHOWCASE) { scene.remove(neighborhoodEnv); evCars.length = 0; }
 
     // Isolated Studio Pedestal (WS2 & WS3-Step2)
@@ -4106,7 +4131,16 @@
       else notes.push(zoneGuides.length?L('Chọn khu để so sánh.','Choose a sample zone.'):L('Thiếu dữ liệu khu vực.','Zone data unavailable.'));
       if(p.outside)notes.push(L('Ngoài lô đất','Outside lot')+' × '+p.outside);
       if(p.overlap)notes.push(L('Gỡ chồng lấn trước khi tính diện tích và dịch nhà.','Resolve overlaps before area checks and shifting.'));
-      if(s.outline)notes.push(L('Ranh tự vẽ','Custom boundary')+' · '+number(p.area)+' ft²');
+      // T10: a lot sent from the lookup is the County parcel, and its envelope already has the setbacks taken off.
+      const studied=typeof Site!=='undefined'&&Site.sent?.(),fromLookup=!!(studied&&env&&studied.apn);
+      if(s.outline)notes.push((fromLookup?L('Ranh lô theo County (APN ','County parcel (APN ')+studied.apn+')':L('Ranh tự vẽ','Custom boundary'))+' · '+number(Math.round(p.area))+' ft²');
+      if(fromLookup)notes.push(L('Vùng xây đã trừ khoảng lùi theo luật của khu ','Buildable area has the setbacks of zone ')+(studied.zoneCode||'')+L('.',' taken off.'));
+      let farChecked=false;
+      if(fromLookup&&studied.limits?.maxFloor!=null&&s.service==='newbuild'){
+        const fa=[...s.rooms.filter(Parcel.isBuilding),...(Parcel.upper(s)||[])].reduce((a,r)=>a+r.w*r.d,0);
+        row(L('Tổng sàn / FAR tối đa','Floor area / FAR max'),number(Math.round(fa))+' / '+number(Math.floor(studied.limits.maxFloor))+' ft²',fa>studied.limits.maxFloor+0.5);
+        notes.push(L('Tổng sàn tính cả gara, chưa trừ phần gara được miễn.','Floor area includes the garage, before any garage exclusion.'));farChecked=true;
+      }
       if(p.hasHouse && !s.outline){
         for(const [edge,m] of Object.entries(p.margins)){
           const label=edgeNames[edge]+(m.role==='front'?L(' · trước',' · front'):m.role==='rear'?L(' · sau',' · rear'):'');
@@ -4118,7 +4152,7 @@
           notes.push(L('Thực tế / tối thiểu mẫu. Chỉ đo phòng ở, trừ gara, mái đua và sân. Kiểm tra ngoại lệ địa phương.','Measured / sample minimum. Living spaces only, excluding garage, eaves and yard features. Check local exceptions.'));
         }
       }
-      if(!p.bounds)notes.push(s.outline?L('Chỉ kiểm tra trong ranh tự vẽ, chưa tính khoảng lùi.','Outline containment only. No setback calculation.'):s.corner?L('Cần quy định lô góc.','Corner rules needed.'):L('Chưa áp khoảng lùi cho trường hợp này.','No setback rule applied to this case.'));
+      if(!p.bounds&&!fromLookup)notes.push(s.outline?L('Chỉ kiểm tra trong ranh tự vẽ, chưa tính khoảng lùi.','Outline containment only. No setback calculation.'):s.corner?L('Cần quy định lô góc.','Corner rules needed.'):L('Chưa áp khoảng lùi cho trường hợp này.','No setback rule applied to this case.'));
       const visibleWalls=Studio.walls(s).length;
       if(visibleWalls)notes.push(L('Xem vách và cửa ở chế độ nội thất. Không tự dịch nhà khi có vách.','Open interior mode to see partitions and doors. Automatic shifting is disabled.'));
       if(visibleWalls<s.walls.length)notes.push(L('Có vách ẩn do phòng đã đổi kích thước hoặc bị xóa.','Some partitions are hidden after room resizing or removal.'));
@@ -4147,10 +4181,10 @@
       if(guide?.city==='Los Angeles' && p.home)notes.push(L('R1 thường ngoài đồi và vùng ven biển.','Standard R1 outside hillside and coastal areas.'));
       if(s.service==='newbuild' && !p.home?.height)notes.push(L('Chưa so chiều cao.','Height unchecked.'));
       if(s.service==='newbuild' && guide?.interiorHouseFt?.coverage)notes.push(L('Chiếm đất gồm gara.','Footprint includes garage.'));
-      if(s.service==='newbuild' && !p.home?.far)notes.push(L('Chưa tính hệ số sàn.','FAR unchecked.'));
+      if(s.service==='newbuild' && !p.home?.far && !farChecked)notes.push(L('Chưa tính hệ số sàn.','FAR unchecked.'));
       if(guide && guide.state!=='CA')notes.push(L('Chưa có đơn giá địa phương.','Local pricing unavailable.'));
       notes.push(...LayoutSync.notes());
-      notes.push(L('Chưa xác minh số tầng, thửa đất, giấy phép hay Title 24.','Stories, parcel, permits and Title 24 unverified.'));
+      notes.push(fromLookup?L('Chưa xác minh giấy phép hay Title 24.','Permits and Title 24 unverified.'):L('Chưa xác minh số tầng, thửa đất, giấy phép hay Title 24.','Stories, parcel, permits and Title 24 unverified.'));
       const markup=rows.join('')+notes.map(t=>'<div class="mt-1">'+t+'</div>').join('')+
         [...sources].map(([url,name])=>'<a class="underline mr-2" target="_blank" rel="noopener" href="'+url+'">'+name+' ↗</a>').join('');
       const status=env&&built.length?(beyond.length?beyond.length+L(' phòng ngoài vùng xây',' room(s) outside the buildable area'):L('Trong vùng xây sơ bộ','Inside preliminary buildable area')):
@@ -4721,7 +4755,7 @@
       // Populate WS3 Step 2 Summary Card
       document.getElementById('ws3-sum-meta').textContent = `${ev.condSf.toLocaleString('en-US')} sq ft · ${cadState.stories} ${L('Tầng', cadState.stories === 1 ? 'Story' : 'Stories')} · ${cadState.zone || 'ZIP '+cadState.zip}`;
       document.getElementById('ws3-sum-body').innerHTML = `
-        <div class="p-3 rounded-xl bg-slate-900 text-white">
+        <div class="cost-only p-3 rounded-xl bg-slate-900 text-white">
           <div class="text-[10px] uppercase text-slate-400">${ev.zipInfo?L('Tổng dự toán theo ZIP', 'Total estimate for ZIP')+' '+cadState.zip:L('Chưa có dự toán phù hợp','No matching estimate')}</div>
           <div class="font-mono-tech text-2xl font-extrabold text-emerald-400 mt-0.5">${ev.total==null?'—':fmt(ev.total)}</div>
           <div class="text-[11px] text-slate-300 font-mono-tech">${ev.zipInfo?ev.zipInfo.name+' ('+ev.zipInfo.mult+'x)':''}</div>
@@ -5538,6 +5572,7 @@
     const GALLERY = [
       ['type', ['Bạn muốn xây gì?', 'What do you want to build?'], ['Các loại công trình app kiểm tra theo luật San Diego.', 'Project types the app checks against San Diego rules.'], [
         ['type-adu-detached', 'ADU tách rời', 'Detached ADU', 'Căn nhà nhỏ riêng trong sân sau', 'A small separate home in the backyard'],
+        ['type-adu-attached', 'ADU gắn liền', 'Attached ADU', 'Căn phụ nối vào nhà chính, cửa riêng', 'A unit joined to the house, own entry'],
         ['type-garage-adu', 'Garage thành ADU', 'Garage conversion', 'Biến garage thành chỗ ở', 'Turn a garage into a living unit'],
         ['type-jadu', 'JADU', 'JADU', 'Căn nhỏ bên trong nhà, có cửa riêng', 'A small unit inside the house with its own door'],
         ['type-one-story', 'Nhà 1 tầng', 'One-story home', 'Xây mới trên lô đất', 'A new home on the lot'],
@@ -5570,14 +5605,14 @@
         `<p class="g-foot">${esc(L('Ảnh do AI tạo để minh họa, không phải công trình có thật.', 'Pictures are AI-generated illustrations, not real projects.'))}</p></div>`;
     }
     // T7: a card opens the steps with its project preset (rooms and styles start a remodel or a new house).
-    const CARD_PROJECT = { 'type-adu-detached': ['adu'], 'type-garage-adu': ['garage'], 'type-jadu': ['jadu'], 'type-one-story': ['newbuild', 1],
+    const CARD_PROJECT = { 'type-adu-detached': ['adu'], 'type-adu-attached': ['aduAttached'], 'type-garage-adu': ['garage'], 'type-jadu': ['jadu'], 'type-one-story': ['newbuild', 1],
       'type-two-story': ['newbuild', 2], 'type-addition': ['newbuild'], 'type-sb9': ['sb9'] };
     document.getElementById('house-gallery')?.addEventListener('click', e => {
       if (typeof AppFlow === 'undefined') return;
       const card = e.target.closest('.g-card');
       if (card) {
         const id = card.dataset.card, [project, stories] = CARD_PROJECT[id] || (id.startsWith('room-') ? ['remodel'] : ['newbuild']);
-        AppFlow.open({ project, stories });
+        AppFlow.open({ project, stories, room: id.startsWith('room-') ? id.slice(5) : '' });
       } else if (e.target.closest('#gallery-start')) AppFlow.open();
     });
     renderGallery();

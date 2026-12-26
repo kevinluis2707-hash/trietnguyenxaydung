@@ -58,8 +58,15 @@ const Studio=(()=>{
       ['ask',L('Hỏi AI','Ask AI'),()=>Advisor.open()],
       ['pdf',L('Tải PDF','Get PDF'),()=>Report.download()]
     ];
-    for(const [key,title,fn] of actions){
-      const b=button(bar,title,()=>tool===key?cancel():fn(),tool===key?'selected':'');
+    // T15: everyday tools stay in the bar; the rest sit under "More".
+    const MAIN=['wall','door','undo','pdf'];
+    const more=document.createElement('details');more.className='tool-more';
+    const sum=document.createElement('summary');sum.textContent=L('Thêm ▾','More ▾');sum.id='tool-more';more.append(sum);
+    const menu=document.createElement('div');menu.className='tool-more-menu';more.append(menu);
+    more.addEventListener('click',e=>{if(e.target.closest('.tool-more-menu button'))more.open=false;});
+    for(const [key,title,fn] of [...actions.filter(a=>MAIN.includes(a[0])),...actions.filter(a=>!MAIN.includes(a[0]))]){
+      if(!MAIN.includes(key)&&!more.isConnected)bar.append(more);
+      const b=button(MAIN.includes(key)?bar:menu,title,()=>tool===key?cancel():fn(),tool===key?'selected':'');
       b.id='tool-'+key;if(key==='pdf')b.dataset.report='';
       if(key==='undo')b.disabled=!points.length&&!history.length;
     }
@@ -398,7 +405,7 @@ const Studio=(()=>{
     }
     const mapWarn=sum.warning||(!sum.lotRing?L('Chưa nạp đa giác ranh đất WGS84 lên bản đồ (hiện chỉ vẽ trên Bản vẽ 2D). Tra địa chỉ hoặc dán GeoJSON trong "Tính vùng xây" để hiển thị ranh thực địa.','No WGS84 parcel polygon loaded on the map yet (currently drawn on the 2D sheet only). Look up an address or paste GeoJSON in "Buildable" to overlay on the map.'):'');
     if(mapWarn)el(summaryCard,'p','⚠ '+mapWarn,'warn');
-    const frame=el(body,'iframe');frame.title='USGS';frame.hidden=true;
+    const frame=el(body,'iframe');frame.title=L('Bản đồ','Map');frame.hidden=true;
     const sendOverlay=()=>{
       if(frame.hidden||!frame.contentWindow)return;
       frame.contentWindow.postMessage({
@@ -410,9 +417,9 @@ const Studio=(()=>{
     };
     frame.addEventListener('load',sendOverlay);
     const actions=el(body,'div',null,'row'),notice=el(body,'small');
-    notice.textContent=L('Bản đồ chỉ tải ảnh khu vực từ USGS (qua unpkg); bản vẽ của bạn không bị gửi đi.','Map imagery loads from USGS (via unpkg); your design never leaves your device.');
+    notice.textContent=L('Bản đồ chỉ tải ảnh khu vực từ County San Diego hoặc USGS (thư viện qua unpkg); bản vẽ của bạn không bị gửi đi.','Map imagery loads from the County of San Diego or USGS (library via unpkg); your design never leaves your device.');
     const warn=()=>{notice.textContent=L('Nhập đủ vĩ độ và kinh độ hợp lệ hoặc chạm bản đồ.','Enter valid latitude and longitude or tap the map.');};
-    const load=button(actions,L('Tải bản đồ USGS','Load USGS map'),()=>{
+    const load=button(actions,L('Tải bản đồ','Load map'),()=>{
       const site=get(),ringPt=sum.lotRing?.[0]&&[sum.lotRing[0][1],sum.lotRing[0][0]];
       const center=site?[site.lat,site.lng]:ringPt||centers[cadState.zone]||centers['Los Angeles'];
       frame.hidden=false;frame.src='map.html?lang='+LANG+'&v='+Date.now()+'#'+center.join(',')+','+(site||ringPt?18:12);
