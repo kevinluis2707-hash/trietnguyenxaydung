@@ -630,7 +630,7 @@ const Site=(()=>{
         zone:j&&r.zone?j.name+' '+r.zone:'',zoneCode:r.zone,apn:model.apn,lotArea:r.lotArea??Parcel.surface(model.poly),buildableArea:r.envelopeArea,
         lotRing:mapRing,envelopeRing:Buildable.toLngLat(r.envelope,mapRing),unconfirmed:!zoneChecked(),missing:[...r.missing],
         site:point?{lat:point.lat,lng:point.lng,label:''}:null,service:model.service,heightFt:model.heightFt,
-        limits:{adu:r.adu,maxFloor:r.maxFloor,maxFootprint:r.maxFootprint,garageExclusion:r.garageExclusion,envelopeArea:r.envelopeArea,maxHeight:r.maxHeight,far:r.far},
+        limits:{adu:r.adu,maxFloor:r.maxFloor,maxFootprint:r.maxFootprint,garageExclusion:r.garageExclusion,envelopeArea:r.envelopeArea,maxHeight:r.maxHeight,far:r.far,setbacks:r.setbacks||null},
         risks:{flood:model.flood||null,fire:model.answers.fire||'',fireVeryHigh:!!model.fireVeryHigh&&model.answers.fire==='yes',coastal:model.answers.coastal||'',coastalHeight:model.answers.coastalHeight||'',steep:model.answers.steep||''},
         zoneSource:entered&&entered===model.zone?'zapp':cityOk()?'city':''};
     }
