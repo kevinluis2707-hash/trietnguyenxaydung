@@ -167,7 +167,7 @@ const Site=(()=>{
           if(!p)step(L('Thửa đất / APN','Parcel / APN'),why(e)+'. '+L('Nhập ranh ở mục 2.','Enter the lot in step 2.'),false);
         }
         if(id!==job.id)return;
-        const hints=await Promise.allSettled((on?data().sources.hints||[]:[]).map(h=>Lookup.inside(h,on)));
+        const hints=await Promise.allSettled((data().sources.hints||[]).map(h=>Lookup.inside(h,on||point)));
         const fl=await Lookup.flood(on||point).then(v=>({v}),()=>null);
         if(id!==job.id)return;
         const use=async o=>{
@@ -189,12 +189,20 @@ const Site=(()=>{
           const row=el(steps,'div',null,'row');
           for(const o of p.list.filter(o=>o.ring).slice(0,8))button(row,label(o),()=>{if(id!==job.id)return;steps.querySelector('#site-zone-wait')?.remove();step(L('Thửa đất','Parcel'),label(o)+'. '+L('Bạn đã chọn thửa này.','You picked this parcel.'),true);use(o);});
         }
+        // T16 (H6): every mapped risk shows Yes, "not in the mapped area" or Unknown. Outside a map is never shown as a No.
         (data().sources.hints||[]).forEach((h,i)=>{
-          if(hints[i]?.status!=='fulfilled'||!hints[i].value)return;
-          model.answers[h.overlay]='yes';
-          // The fire map is Very High only; SB 9 excludes Very High, while ADU setbacks apply to High too.
-          if(h.overlay==='fire')model.fireVeryHigh=true;
-          step({fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay,L('điểm nằm trong vùng trên bản đồ. Đã điền “Có” ở mục 3.','the point is inside the mapped area. Set to “Yes” in step 3.'),true);
+          const r=hints[i],name={fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay;
+          if(r?.status!=='fulfilled'){step(name,L('không tra được bản đồ lúc này · Không rõ. Trả lời ở mục 3 nếu bạn biết.','the map did not answer · Unknown. Answer in step 3 if you know.'),false);return;}
+          if(r.value){
+            model.answers[h.overlay]='yes';
+            // The fire map is Very High only; SB 9 excludes Very High, while ADU setbacks apply to High too.
+            if(h.overlay==='fire')model.fireVeryHigh=true;
+            step(name,(h.overlay==='fire'?L('vùng Very High · ','Very High zone · '):L('lớp phủ ven biển · ','Coastal Overlay Zone · '))+L('điểm nằm trong vùng trên bản đồ. Đã điền “Có” ở mục 3.','the point is inside the mapped area. Set to “Yes” in step 3.'),true);
+            return;
+          }
+          step(name,h.overlay==='fire'
+            ?L('không nằm trong vùng Very High đã lập bản đồ. App chưa có bản đồ vùng High; trả lời ở mục 3 nếu bạn biết.','not in the mapped Very High zone. The app has no High zone map; answer in step 3 if you know.')
+            :L('không nằm trong lớp phủ ven biển đã lập bản đồ. Thành phố xác nhận khi xét hồ sơ.','not in the mapped Coastal Overlay Zone. The City confirms at plan review.'),true);
         });
         // T5: FEMA flood zone at the parcel point. A FEMA map is the federal source; the city sets the building rules.
         const floodName=L('Ngập lụt (FEMA)','Flood (FEMA)');
