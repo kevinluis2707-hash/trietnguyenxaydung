@@ -168,6 +168,7 @@ const Report=(()=>{
     row(L('Nền móng','Foundation'),tr(s.foundation));
     row(L('Hệ khung','Framing'),tr(s.framing));
     row(L('Kiểu mái','Roof'),document.getElementById('cad-roof').selectedOptions[0]?.textContent||unknown);
+    if(cadState.style&&window.Real?.STYLES?.[cadState.style]){const st=Real.STYLES[cadState.style];row(L('Phong cách (minh họa)','Style (illustration)'),L(st.vi,st.en));}
     row(L('Diện tích ở ước tính','Estimated living area'),p.overlap?unknown:n(e.condSf)+' ft²');
     // Real floors from layout-engine.js, when the page has it and the plan was drawn by it.
     const real=typeof LayoutSync==='undefined'?null:LayoutSync.floors();

@@ -2556,8 +2556,8 @@
       mepElec: new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.4 }),
       // Trees & Errors
       foliage: new THREE.MeshStandardMaterial({ color: '#8DA98E', roughness: 0.86 }),
-      cypress: new THREE.MeshStandardMaterial({ color: '#5E7C67', roughness: 0.86 }),
-      trunk: new THREE.MeshStandardMaterial({ color: '#8C745C', roughness: 0.9 }),
+      cypress: new THREE.MeshStandardMaterial({ color: '#2A4430', roughness: 0.86 }),
+      trunk: new THREE.MeshStandardMaterial({ color: '#6A5240', roughness: 0.9 }),
       errorMat: new THREE.MeshBasicMaterial({ color: '#EF4444', transparent: true, opacity: 0.32, side: THREE.DoubleSide }),
       errorSolid: new THREE.MeshBasicMaterial({ color: '#EF4444' }),
       // Facade details
@@ -2624,7 +2624,7 @@
     MAT.hydrant = new THREE.MeshStandardMaterial({ color: '#EAB308', roughness: 0.45, metalness: 0.2 });
 
     const ENV_PALETTE = {
-      day: { ground: '#D5DDCF', road: '#6F7E94', sidewalk: '#F6F9FC', curb: '#E2E8F0', lawn: '#93BC74', pad: '#FFFFFF', driveway: '#DCE5EE', hedge: '#5E8A65', foliage: '#629667', palmLeaf: '#4D8550', neighborWall: '#E2E9F1', neighborRoof: '#94A3B8', exposure: 1.06, grid: 0.12, glow: [0.28, 0.04], lampPool: 0.0, lampPt: 0.0, carLight: 0.35 },
+      day: { ground: '#D5DDCF', road: '#6F7E94', sidewalk: '#F6F9FC', curb: '#E2E8F0', lawn: '#93BC74', pad: '#FFFFFF', driveway: '#DCE5EE', hedge: '#2C4F26', foliage: '#345A2A', palmLeaf: '#2F5A2E', neighborWall: '#E2E9F1', neighborRoof: '#94A3B8', exposure: 1.06, grid: 0.12, glow: [0.28, 0.04], lampPool: 0.0, lampPt: 0.0, carLight: 0.35 },
       sunset: { ground: '#EFE0CE', road: '#666575', sidewalk: '#F7EFE6', curb: '#E5D8CA', lawn: '#C5D3AC', pad: '#FFF8F0', driveway: '#E4D7CA', hedge: '#637D54', foliage: '#678757', palmLeaf: '#537646', neighborWall: '#E6D6C6', neighborRoof: '#8C8288', exposure: 1.02, grid: 0.09, glow: [0.72, 0.42], lampPool: 0.28, lampPt: 0.42, carLight: 1.0 },
       night: { ground: '#0F1829', road: '#151F32', sidewalk: '#283652', curb: '#334463', lawn: '#1A2F24', pad: '#1A2540', driveway: '#23314D', hedge: '#264232', foliage: '#244232', palmLeaf: '#1E3A2B', neighborWall: '#182338', neighborRoof: '#111A2B', exposure: 1.18, grid: 0.06, glow: [1.45, 0.98], lampPool: 0.55, lampPt: 1.25, carLight: 1.75 }
     };
@@ -2737,6 +2737,8 @@
     }
 
     // Windows with frame, pane, mullion & sill. Faces: front(+z) back(-z) left(-x) right(+x)
+    // T19: the current house style, if any. Safe before cadState exists (scenes built at page load).
+    function styleLook() { try { return cadState.style && window.Real ? Real.look(cadState.style) : null; } catch (e) { return null; } }
     function addWindows(parent, cx, cz, w, d, o = {}) {
       const faces = o.faces || ['front', 'left', 'right'];
       const ww = o.ww || 1.1, wh = o.wh || 1.35;
@@ -2757,7 +2759,9 @@
           const at = dist => (face === 'front' || face === 'back') ? [x, z + sgn * dist] : [x + sgn * dist, z];
           if (window.Real && Real.ready) {
             const rot = { front: 0, back: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[face];
-            levels.forEach(ly => { const u = Real.windowUnit(parent, ww, wh, { glass: MAT.windowPane, grid: o.grid }); const p0 = at(0); u.position.set(p0[0], ly, p0[1]); u.rotation.y = rot; });
+            const lk = styleLook(), wo = { glass: MAT.windowPane };
+            if (lk) Object.assign(wo, { grid: lk.grid, casing: lk.casing, frame: lk.frame }); else if (o.grid !== undefined) wo.grid = o.grid;
+            levels.forEach(ly => { const u = Real.windowUnit(parent, ww, wh, wo); const p0 = at(0); u.position.set(p0[0], ly, p0[1]); u.rotation.y = rot; });
             continue;
           }
           levels.forEach(ly => {
@@ -2776,7 +2780,7 @@
     // Front door (+z facing) with frame, handle & entry step
     function addDoor(parent, x, z, o = {}) {
       const w = o.w || 1.0, h = o.h || 2.15;
-      if (window.Real && Real.ready) { const g = Real.door(parent, w, h, { glass: MAT.windowPane }); g.position.set(x, 0, z); return; }
+      if (window.Real && Real.ready) { const lk = styleLook(); const g = Real.door(parent, w, h, { glass: MAT.windowPane, mat: lk?.door, casing: lk?.casing, porch: lk?.porch, cover: lk?.cover }); g.position.set(x, 0, z); return; }
       addBox(parent, w + 0.24, h + 0.12, 0.06, MAT.trim, x, h / 2 + 0.06, z + 0.03, { cast: false });
       addBox(parent, w, h, 0.08, o.mat || MAT.door, x, h / 2, z + 0.07, { cast: false });
       addBox(parent, 0.07, 0.07, 0.12, MAT.mepElec, x + w * 0.34, h * 0.48, z + 0.13, { cast: false });
@@ -4607,6 +4611,25 @@
     /* =========================================================================
        9. WORKSPACE 3 — STEP 2: GENERATE COMPLETED 3D HOUSE FROM 2D BLUEPRINT
        ========================================================================= */
+    // T19: house style picker in the 3D panel. A style only changes the look; sizes and the law check stay the same.
+    function renderStylePicker() {
+      if (!(window.Real && Real.ready)) return;
+      let box = document.getElementById('ws3-style');
+      if (!box) { box = document.createElement('div'); box.id = 'ws3-style'; box.className = 'px-4 pt-3'; document.getElementById('ws3-sum-body').before(box); }
+      const cur = cadState.style || '';
+      const chip = (key, label) => `<button type="button" data-style="${key}" class="seg-btn text-[11px] px-2 py-1 rounded-lg border ${cur === key ? 'active border-blue-500' : 'border-slate-500/20'}">${label}</button>`;
+      const capped = cadState.style && cadState.roofCapped ? `<p class="text-[11px] mt-1.5 text-amber-700">${L('Mái kiểu này làm nhà cao khoảng ' + cadState.roofCapped.ft + ' ft, quá ' + cadState.roofCapped.maxH + ' ft cho phép, nên độ dốc mái đã được hạ xuống.', 'This roof would make the house about ' + cadState.roofCapped.ft + ' ft tall, over the ' + cadState.roofCapped.maxH + ' ft limit, so the pitch was lowered.')}</p>` : '';
+      box.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1.5">${L('Phong cách nhà', 'House style')}</div>
+        <div class="flex flex-wrap gap-1.5">${chip('', L('Mặc định', 'Default'))}${Object.entries(Real.STYLES).map(([k, v]) => chip(k, L(v.vi, v.en))).join('')}</div>
+        <p class="text-[11px] mt-1.5 opacity-70">${L('Minh họa vẻ ngoài, không phải bản vẽ thi công. Kích thước và kiểm tra luật không đổi.', 'Shows the look only, not construction drawings. Sizes and the law check do not change.')}</p>${capped}`;
+      box.querySelectorAll('[data-style]').forEach(b => b.onclick = () => {
+        const key = b.dataset.style;
+        cadState.style = key || null;
+        if (key) { cadState.roof = Real.STYLES[key].roof; const sel = document.getElementById('cad-roof'); if (sel) sel.value = cadState.roof; }
+        buildCustom3DFromCAD();
+      });
+    }
+
     function buildCustom3DFromCAD() {
       // Free GPU memory from the previous build
       custom3DGroup.traverse(o => {
@@ -4770,6 +4793,7 @@
       applyGlow();
 
       // Populate WS3 Step 2 Summary Card
+      renderStylePicker();
       document.getElementById('ws3-sum-meta').textContent = `${ev.condSf.toLocaleString('en-US')} sq ft · ${cadState.stories} ${L('Tầng', cadState.stories === 1 ? 'Story' : 'Stories')} · ${cadState.zone || 'ZIP '+cadState.zip}`;
       document.getElementById('ws3-sum-body').innerHTML = `
         <div class="cost-only p-3 rounded-xl bg-slate-900 text-white">

@@ -141,6 +141,10 @@ const Real=(()=>{
     M.lamp=new THREE.MeshStandardMaterial({color:'#FFF6DA',emissive:new THREE.Color('#FFD27A'),emissiveIntensity:.35,roughness:.3});
     M.lamp.userData.glow='warm';
     M.garage=new THREE.MeshStandardMaterial({color:'#F1F0EC',roughness:.55});
+    M.walk=mat('concrete',renderer,{color:'#D9D2C4',roughness:.95});
+    M.fence=mat('wood',renderer,{color:'#A98863',roughness:.85});
+    M.shrubGeo=new THREE.DodecahedronGeometry(.62,1);
+    M.shrubA=new THREE.MeshStandardMaterial({color:'#24421B',roughness:1});M.shrubB=new THREE.MeshStandardMaterial({color:'#36521F',roughness:1});M.shrubA.envMapIntensity=M.shrubB.envMapIntensity=.1;
     const blob=canvas(128,(g,n)=>{g.filter='blur(10px)';g.fillStyle='rgba(0,0,0,.6)';g.fillRect(n*.16,n*.16,n*.68,n*.68);});
     M.contact=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blob),transparent:true,depthWrite:false,opacity:.5});
     // Glass: dark and reflective, like real windows in daylight. The night glow still uses its emissive colour.
@@ -178,8 +182,8 @@ const Real=(()=>{
     }
     // Brick and stone, ready for the house styles.
     for(const name of ['brick','stone']){
-      M[name]=new THREE.MeshStandardMaterial({color:'#FFFFFF',roughness:.9});M[name].userData.tile=PHOTO[name].ft*FT;M[name].envMapIntensity=.25;
-      get(name+'.jpg',t=>{M[name].map=t;M[name].needsUpdate=true;get(name+'_n.jpg',nt=>{M[name].normalMap=nt;M[name].needsUpdate=true;});});
+      M[name]=new THREE.MeshStandardMaterial({color:'#B9A99A',roughness:.9});M[name].userData.tile=PHOTO[name].ft*FT;M[name].envMapIntensity=.25;
+      get(name+'.jpg',t=>{M[name].map=t;M[name].color.set('#FFFFFF');M[name].needsUpdate=true;resetLooks();onPhotos(name);get(name+'_n.jpg',nt=>{M[name].normalMap=nt;M[name].needsUpdate=true;});});
     }
     // Lawn stays the drawn grass: the photo lawn read as dry khaki from above.
     // Sky: a real partly cloudy sky behind the house and in the reflections.
@@ -225,7 +229,7 @@ const Real=(()=>{
   function wall(parent,w,h,d,m,x,y,z,o={}){
     const mesh=box(parent,w,h,d,m,x,y,z);
     if(o.base){
-      box(parent,w+.04,.22,d+.04,M.plinth,x,y-h/2+.11,z,{cast:false});
+      const bh=o.baseH||.22;box(parent,w+.05,bh,d+.05,o.baseMat||M.plinth,x,y-h/2+bh/2,z,{cast:false});
       // Soft contact shadow where the house meets the ground, so it does not look like it floats.
       const sh=new THREE.Mesh(new THREE.PlaneGeometry((w+.5)/.68,(d+.5)/.68),M.contact);sh.rotation.x=-Math.PI/2;sh.position.set(x,y-h/2+.015,z);sh.renderOrder=1;parent.add(sh);
     }
@@ -308,7 +312,7 @@ const Real=(()=>{
 
   // A detailed window, facing +z in its own group: casing, dark frame, glass, muntins, sill and head trim.
   function windowUnit(parent,ww,wh,o={}){
-    const g=new THREE.Group(),c=o.casing||M.casing,f=M.frame,grid=o.grid??(ww>1.3?[3,2]:[2,2]);
+    const g=new THREE.Group(),c=o.casing||M.casing,f=o.frame||M.frame,grid='grid' in o?o.grid:(ww>1.3?[3,2]:[2,2]);
     box(g,ww+.26,wh+.26,.07,c,0,0,.035,{cast:false});
     box(g,ww+.04,wh+.04,.09,f,0,0,.05,{cast:false});
     box(g,ww-.06,wh-.06,.03,o.glass,0,0,.085,{cast:false});
@@ -323,7 +327,7 @@ const Real=(()=>{
   }
   // Front door with panels, a glass lite, casing, a step and a wall lamp.
   function door(parent,w,h,o={}){
-    const g=new THREE.Group(),c=M.casing,d=o.mat||M.wood;
+    const g=new THREE.Group(),c=o.casing||M.casing,d=o.mat||M.wood;
     box(g,w+.3,h+.18,.07,c,0,h/2+.09,.035,{cast:false});
     box(g,w,h,.09,d,0,h/2,.08,{cast:false});
     const pw=(w-.36)/2;
@@ -336,6 +340,17 @@ const Real=(()=>{
     box(g,w+1.1,.14,.9,M.concrete,0,.07,.5,{cast:false});
     box(g,.16,.3,.12,M.frame,w/2+.42,h*.78,.08,{cast:false});
     box(g,.1,.18,.08,M.lamp,w/2+.42,h*.78,.15,{cast:false});
+    // T19: covered front porch for the styles that have one: two posts, a beam and a small roof.
+    if(o.porch){
+      const pw=w+2.2,pd=1.7,ph=h+.55,post=o.porch==='craftsman'?.34:.2,c2=o.casing||M.casing;
+      box(g,pw,.16,pd+.2,M.concrete,0,.08,pd/2+.1,{cast:false});
+      for(const sx of [-1,1]){
+        if(o.porch==='craftsman')box(g,post+.16,h*.38,post+.16,M.stone||M.plinth,sx*(pw/2-.3),h*.19,pd-.1);
+        box(g,post,ph-(o.porch==='craftsman'?h*.38:0),post,c2,sx*(pw/2-.3),o.porch==='craftsman'?h*.38+(ph-h*.38)/2:ph/2,pd-.1);
+      }
+      box(g,pw,.22,.22,c2,0,ph+.11,pd-.1);
+      box(g,pw+.3,.12,pd+.5,o.cover||M.shingle,0,ph+.34,pd/2+.05,{rx:-.18});
+    }
     parent.add(g);return g;
   }
   // Sectional garage door with raised panels and a row of windows.
@@ -353,7 +368,116 @@ const Real=(()=>{
     parent.add(g);return g;
   }
 
-  return {setup,whenPhotos,render,PHOTO,sky,boxUV,scaleUV,box,wall,roof,windowUnit,door,garage,M,FT,get ready(){return ready;},get low(){return low;}};
+  // T19: eight house styles. Each sets the roof kind and pitch, the wall and roof coverings, trim, window frames
+  // and grids, the front door and the base. Sizes and positions of the house never change; only the look does.
+  const STYLES={
+    modern:     {vi:'Hiện đại',en:'Modern',roof:'flat',wall:['stucco','#F4F2EE'],casing:'#2A2E33',frame:'#1E2226',grid:null,door:['paint','#2B2B2B'],overhang:.6,pitch:1,parapet:.6},
+    farmhouse:  {porch:'plain',vi:'Modern Farmhouse',en:'Modern Farmhouse',roof:'gable',wall:['batten','#F8F7F3'],casing:'#F8F7F3',frame:'#1E2226',grid:[2,3],door:['paint','#1F2327'],cover:['metal','#2C3136'],pitch:1.45,overhang:1.2},
+    craftsman:  {porch:'craftsman',vi:'Craftsman',en:'Craftsman',roof:'gable',wall:['siding','#8C9A80'],casing:'#F3EFE4',frame:'#F3EFE4',grid:[3,1],door:['wood','#8A5A36'],cover:['shingle','#5C5852'],pitch:.85,overhang:2.2,base:['stone',.9]},
+    spanish:    {vi:'Tây Ban Nha',en:'Spanish',roof:'hip',wall:['stucco','#F1E4CF'],casing:'#F1E4CF',frame:'#3A2A20',grid:[2,2],door:['wood','#6A4026'],cover:['clay','#D9A184'],pitch:.8,overhang:.6},
+    ranch:      {porch:'plain',vi:'Ranch',en:'Ranch',roof:'hip',wall:['siding','#C6CFD5'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,2],door:['paint','#3E5A73'],cover:['shingle','#686C71'],pitch:.65,overhang:1.6,base:['brick',.9]},
+    midcentury: {vi:'Mid-century Modern',en:'Mid-century Modern',roof:'shed',wall:['batten','#A87A52'],casing:'#2A2E33',frame:'#2A2E33',grid:null,door:['paint','#D9892B'],cover:['metal','#3B4148'],pitch:.6,overhang:2},
+    traditional:{porch:'plain',vi:'Truyền thống',en:'Traditional',roof:'gable',wall:['brick','#FFFFFF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[3,2],door:['paint','#1F2A36'],cover:['shingle','#47494E'],pitch:1.2,overhang:1},
+    cottage:    {porch:'plain',vi:'Cottage',en:'Cottage',roof:'gable',wall:['stucco','#EFE5CF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,3],door:['paint','#8E2F2B'],cover:['shingle','#5E5A55'],pitch:1.5,overhang:.9,base:['stone',.9]}
+  };
+  const looks={};
+  // Materials for one style, made once and reused. Photo materials keep their photo; colours tint drawn ones.
+  function look(key){
+    const st=STYLES[key];if(!st||!ready)return null;
+    if(looks[key])return looks[key];
+    const tint=([name,color])=>{const src=M[name]||M.stucco,m=src.clone();m.color.set(color);m.userData={...src.userData};return m;};
+    const plain=color=>new THREE.MeshStandardMaterial({color,roughness:.5,envMapIntensity:.3});
+    const l={key,roof:st.roof,pitch:st.pitch,overhang:st.overhang,parapet:st.parapet,grid:st.grid,
+      wall:['brick','stone'].includes(st.wall[0])?M[st.wall[0]]:tint(st.wall),
+      cover:st.cover?tint(st.cover):M.membrane,casing:plain(st.casing),frame:plain(st.frame),
+      door:st.door[0]==='wood'?tint(['wood',st.door[1]]):plain(st.door[1]),
+      porch:st.porch||null,base:st.base?{mat:M[st.base[0]]||M.plinth,h:st.base[1]}:null};
+    l.frame.metalness=.2;
+    return looks[key]=l;
+  }
+  // Brick and stone arrive with the photos; drop cached looks so they pick them up.
+  function resetLooks(){for(const k in looks)delete looks[k];}
+
+  // T20: landscaping on the lot. Decoration only, never part of the law check.
+  // o: {poly:[{x,y}] lot in plan feet, houses:[{x,y,w,d}] ground-floor rooms, doors:[{x,y,nx,ny,kind,w}],
+  //     front:{x,y} unit vector toward the street, X,Z plan-feet to scene converters, k, y0 ground top}.
+  function landscape(parent,o){
+    const g=new THREE.Group();g.name='landscape';parent.add(g);
+    const {poly,houses,doors,front:f,X,Z,k}=o,y0=o.y0??.1,rnd=rng(Math.round(poly.reduce((t,p)=>t+p.x*7+p.y*3,0)));
+    const inside=(x,y)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;};
+    const segDist=(x,y,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);};
+    const edgeDist=(x,y)=>Math.min(...poly.map((p,i)=>segDist(x,y,p,poly[(i+1)%poly.length])));
+    const rectDist=(x,y,r)=>Math.hypot(Math.max(r.x-x,0,x-r.x-r.w),Math.max(r.y-y,0,y-r.y-r.d));
+    const hard=[];
+    const near=(x,y,list)=>Math.min(Infinity,...list.map(r=>rectDist(x,y,r)));
+    // A paved strip from a door toward the street, stopping at the lot line.
+    const pave=(x,y,dx,dy,width,m,maxLen=400)=>{
+      let len=0;while(len<maxLen&&inside(x+dx*(len+1),y+dy*(len+1)))len+=1;
+      if(len<1)return null;
+      const r=dx?{x:Math.min(x,x+dx*len),y:y-width/2,w:len,d:width}:{x:x-width/2,y:Math.min(y,y+dy*len),w:width,d:len};
+      hard.push(r);
+      box(g,r.w*k,.05,r.d*k,m,X(r.x+r.w/2),y0+.03,Z(r.y+r.d/2),{cast:false});
+      return {x:x+dx*len,y:y+dy*len};
+    };
+    const toStreet=d=>Math.abs(d.nx-f.x)<.1&&Math.abs(d.ny-f.y)<.1;
+    for(const d of doors.filter(d=>d.kind==='garage'&&toStreet(d)))pave(d.x+d.nx*.3,d.y+d.ny*.3,f.x,f.y,(d.w||16)+2,M.concrete);
+    for(const d of doors.filter(d=>d.kind==='entry')){
+      if(toStreet(d)){pave(d.x+d.nx*2.5,d.y+d.ny*2.5,f.x,f.y,4,M.walk);continue;}
+      // Side entry: step out 6 ft, then turn toward the street.
+      const out=pave(d.x+d.nx*2.5,d.y+d.ny*2.5,d.nx,d.ny,4,M.walk,6);
+      if(out)pave(out.x-d.nx*2,out.y-d.ny*2,f.x,f.y,4,M.walk);
+    }
+    // Fence along the side and rear lot lines (not the street side): posts every 8 ft and board panels.
+    let area=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a.x*b.y-b.x*a.y;}
+    const fh=6*FT,pt=.35*FT;
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<4)continue;
+      const nx=(area>0?dy:-dy)/len,ny=(area>0?-dx:dx)/len;
+      if(nx*f.x+ny*f.y>.6)continue;
+      const ux=dx/len,uy=dy/len,inset=.6,n=Math.max(1,Math.round(len/8)),ang=-Math.atan2(dy,dx);
+      for(let j=0;j<=n;j++){const t=j/n*len,px=a.x+ux*t-nx*inset,py=a.y+uy*t-ny*inset;box(g,pt,fh+.1,pt,M.fence,X(px),y0+(fh+.1)/2,Z(py));}
+      const cx=(a.x+b.x)/2-nx*inset,cy=(a.y+b.y)/2-ny*inset;
+      box(g,len*k,fh-.25,.06,M.fence,X(cx),y0+(fh-.25)/2+.08,Z(cy),{ry:ang});
+      box(g,len*k,.08,.12,M.fence,X(cx),y0+fh-.02,Z(cy),{ry:ang,cast:false});
+    }
+    // Plants on a grid of candidate spots, kept clear of the house, paving, fence and each other.
+    const spots=[];
+    const minX=Math.min(...poly.map(p=>p.x)),maxX=Math.max(...poly.map(p=>p.x)),minY=Math.min(...poly.map(p=>p.y)),maxY=Math.max(...poly.map(p=>p.y));
+    for(let x=minX+2;x<maxX;x+=4)for(let y=minY+2;y<maxY;y+=4){const jx=x+(rnd()-.5)*2,jy=y+(rnd()-.5)*2;if(inside(jx,jy))spots.push({x:jx,y:jy,r:rnd()});}
+    spots.sort((p,q)=>p.r-q.r);
+    const hc={x:houses.reduce((t,r)=>t+r.x+r.w/2,0)/houses.length,y:houses.reduce((t,r)=>t+r.y+r.d/2,0)/houses.length};
+    const frontness=p=>(p.x-hc.x)*f.x+(p.y-hc.y)*f.y;
+    const houseFront=Math.max(...houses.map(r=>Math.max((r.x-hc.x)*f.x+(r.y-hc.y)*f.y,(r.x+r.w-hc.x)*f.x+(r.y+r.d-hc.y)*f.y)));
+    const trees=[],maxT=low?{front:1,back:2}:{front:2,back:4},count={front:0,back:0};
+    for(const p of spots){
+      const zone=frontness(p)>houseFront?'front':'back';
+      if(count[zone]>=maxT[zone])continue;
+      // The front yard is shallow (setbacks), so front trees may stand a little closer to the house.
+      const gap=zone==='front'?{house:7,hard:4,edge:4}:{house:10,hard:5,edge:5};
+      if(near(p.x,p.y,houses)<gap.house||near(p.x,p.y,hard)<gap.hard||edgeDist(p.x,p.y)<gap.edge||trees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<16))continue;
+      trees.push(p);count[zone]++;
+      const type=zone==='front'?(count.front%2?'olive':'palm'):(count.back%3===0?'cypress':'olive');
+      if(window.addTree)window.addTree(g,X(p.x),Z(p.y),type,type==='palm'?1.35:1.6+p.r*.5);
+    }
+    // Foundation shrubs along the street side of the house, skipping doors and paving.
+    const shrubs=[];
+    for(const r of houses){
+      const edge=f.y?{a:r.x,b:r.x+r.w,fixed:f.y>0?r.y+r.d:r.y}:{a:r.y,b:r.y+r.d,fixed:f.x>0?r.x+r.w:r.x};
+      if(Math.abs((f.y?edge.fixed-hc.y:edge.fixed-hc.x)*(f.y||f.x)-houseFront)>2)continue;
+      for(let t=edge.a+2;t<edge.b-1;t+=3.5){
+        const x=f.y?t:edge.fixed+f.x*2.4,y=f.y?edge.fixed+f.y*2.4:t;
+        if(!inside(x,y)||near(x,y,hard)<1.5||doors.some(d=>Math.hypot(d.x-x,d.y-y)<4.5)||near(x,y,houses)<1.2)continue;
+        shrubs.push({x,y});
+      }
+    }
+    for(const p of shrubs.slice(0,low?10:24)){
+      const sh=new THREE.Mesh(M.shrubGeo,rnd()<.5?M.shrubA:M.shrubB);const sc=.8+rnd()*.5;
+      sh.scale.set(sc,sc*.8,sc);sh.position.set(X(p.x),y0+.45*sc,Z(p.y));sh.castShadow=true;g.add(sh);
+    }
+    return {trees:trees.length,shrubs:Math.min(shrubs.length,low?10:24),paved:hard.length};
+  }
+
+  return {landscape,STYLES,look,resetLooks,setup,whenPhotos,render,PHOTO,sky,boxUV,scaleUV,box,wall,roof,windowUnit,door,garage,M,FT,get ready(){return ready;},get low(){return low;}};
 })();
 if(typeof window!=="undefined")window.Real=Real;
 if(typeof module!=="undefined")module.exports=Real;

@@ -176,7 +176,9 @@ const LayoutSync=(()=>{
     const at=(parent,y)=>{const g=new THREE.Group();g.position.y=y;parent.add(g);return g;};
     const R=window.Real&&Real.ready?Real:null;
     // T18: textured walls when the device draws 3D; the old flat colours otherwise.
-    const wall=R?(cadState.roof==='shed'?R.M.siding:R.M.stucco):cadState.roof==='shed'?MAT.cedar:cadState.roof==='hip'?MAT.alabaster:MAT.porcelain;
+    // T19: the chosen house style sets the coverings; without one, the T18 defaults stay.
+    const lk=R&&cadState.style?R.look(cadState.style):null;
+    const wall=lk?lk.wall:R?(cadState.roof==='shed'?R.M.siding:R.M.stucco):cadState.roof==='shed'?MAT.cedar:cadState.roof==='hip'?MAT.alabaster:MAT.porcelain;
     const top=fs.at(-1),labels=[];
     // Second floor cutaway lies next to the first, so both can be read: behind the house, else in front, else beside it.
     const a=fs[0].bounds,b=top.bounds;
@@ -188,7 +190,7 @@ const LayoutSync=(()=>{
       const full=Math.abs(built.reduce((s,r)=>s+r.w*r.d,0)-f.bounds.w*f.bounds.d)<1;
       for(const r of full?[f.bounds]:built){
         const [x,z]=mid(r);
-        if(R)R.wall(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{base:f.level===1});
+        if(R)R.wall(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{base:f.level===1,baseMat:lk?.base?.mat,baseH:lk?.base?.h});
         else addBox(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{edges:true});
         if(f.level===1)addBox(foundation,r.w*k+.15,.3,r.d*k+.15,MAT.concrete,x,.15,z,{cast:false});
         else addBox(env,r.w*k+.08,.14,r.d*k+.08,R?R.M.casing:MAT.trim,x,0,z,{cast:false});
@@ -222,9 +224,18 @@ const LayoutSync=(()=>{
     if(fs.length>1)for(const r of fs[0].rooms.filter(Parcel.isBuilding))for(const p of minus(r,b)){
       const [x,z]=mid(p);
       // T21: a one-storey wing gets the same kind of roof and covering as the main roof.
-      if(R){const main=cadState.roof,kind=main==='flat'?'flat':main==='shed'?'shed':'hip',cover=main==='hip'?R.M.clay:main==='shed'?R.M.metal:main==='flat'?R.M.membrane:R.M.shingle;
-        R.roof(envelope,kind,{x,z,w:p.w*k,d:p.d*k},storyH,kind==='flat'?0:Math.min(1.6,Math.min(p.w,p.d)*k*.22),{wall,mat:cover,overhang:1,parapet:.3});}
+      if(R){const main=cadState.roof,kind=main==='flat'?'flat':main==='shed'?'shed':'hip',cover=lk&&main!=='flat'?lk.cover:main==='hip'?R.M.clay:main==='shed'?R.M.metal:main==='flat'?R.M.membrane:R.M.shingle;
+        R.roof(envelope,kind,{x,z,w:p.w*k,d:p.d*k},storyH,kind==='flat'?0:Math.min(1.6,Math.min(p.w,p.d)*k*.22)*(lk?.pitch||1),{wall,mat:cover,overhang:lk?Math.min(1.4,lk.overhang):1,parapet:.3});}
       else addBox(envelope,p.w*k+.1,.18,p.d*k+.1,MAT.slateDark,x,storyH+.09,z);
+    }
+    // T20: lawn paths, driveway, fence, trees and shrubs. Decoration only; sizes and the law check are untouched.
+    if(R){
+      const poly=cadState.outline?.length>=3?cadState.outline:[{x:0,y:0},{x:cadState.lotW,y:0},{x:cadState.lotW,y:cadState.lotD},{x:0,y:cadState.lotD}];
+      const front={bottom:{x:0,y:1},top:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[cadState.frontEdge]||{x:0,y:1};
+      const rooms=fs[0].rooms.filter(Parcel.isBuilding);
+      const doors=fs[0].doors.filter(d=>d.rooms[1]==='out').map(o=>{const r=rooms.find(r=>r.id===o.rooms[0]);if(!r)return null;
+        const nx=o.axis==='h'?0:(o.x>r.x+r.w/2?1:-1),ny=o.axis==='h'?(o.y>r.y+r.d/2?1:-1):0;return {x:o.x,y:o.y,nx,ny,kind:o.kind,w:o.w};}).filter(Boolean);
+      cadState.landscape=R.landscape(envelope,{poly,houses:rooms,doors,front,X,Z,k,y0:.1});
     }
     return labels;
 
@@ -238,7 +249,13 @@ const LayoutSync=(()=>{
       let rise=0;
       if(R){
         rise=cadState.roof==='flat'?0:cadState.roof==='shed'?d*.07:Math.min(3.2,across*.24);
-        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall});
+        if(lk)rise*=lk.pitch;
+        // T19: a steeper style roof must not push the house over the lot's height limit. Assume 10 ft per storey
+        // (a typical wall height, not the drawing scale) and lower the pitch if the ridge would pass the limit.
+        const maxH=Studio.lotSummary().limits?.maxHeight,stories=fs.length;
+        cadState.roofCapped=null;
+        if(maxH&&rise>0&&stories*10+rise/k>maxH){const cap=Math.max(.3*k,(maxH-stories*10)*k);if(cap<rise){cadState.roofCapped={maxH,ft:Math.round(stories*10+rise/k)};rise=cap;}}
+        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall,mat:lk&&cadState.roof!=='flat'?lk.cover:undefined,overhang:lk?.overhang,parapet:lk?.parapet});
       }
       else if(cadState.roof==='flat')addBox(parent,w+.4,.22,d+.4,MAT.slateDark,x,y+.11,z);
       else if(cadState.roof==='shed'){rise=d*.07;addBox(parent,w+.5,.2,d+.5,MAT.slateDark,x,y+rise+.1,z,{rx:.14});}
