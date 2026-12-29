@@ -175,16 +175,19 @@ const Site=(()=>{
           if(!p)step(L('Thửa đất / APN','Parcel / APN'),why(e)+'. '+L('Nhập ranh ở mục 2.','Enter the lot in step 2.'),false);
         }
         if(id!==job.id)return;
-        const hints=await Promise.allSettled((data().sources.hints||[]).map(h=>Lookup.inside(h,on||point)));
-        const fl=await Lookup.flood(on||point).then(v=>({v}),()=>null);
-        if(id!==job.id)return;
+        // T23: fire, coastal and flood maps start now and run while the parcel and zone steps go on.
+        // The coastal map is slow (about 9 s), so the zone result no longer waits for it.
+        const hintsP=Promise.allSettled((data().sources.hints||[]).map(h=>Lookup.inside(h,on||point)));
+        const flP=Lookup.flood(on||point).then(v=>({v}),()=>null);
         const use=async o=>{
           setPoly(Buildable.fromLngLat(o.ring),'gis',-1,o.ring);
           if(!model.poly)return;
           model.apn=o.apns.join(', ');countyRing=o.ring;
           if(model.geoid!=='0666000')return;
+          // T23: the city zoning map is asked at the same time as the app's own zoning map is read.
+          const cz=Lookup.cityZones(countyRing).catch(()=>null);
           await detectLocal(mapRing,id);if(id!==job.id)return;
-          await zoneStep(id);
+          await zoneStep(id,cz);
         };
         const label=o=>'APN '+o.apns.slice(0,2).join(', ')+(o.apns.length>2?' +'+(o.apns.length-2):'')+(o.situs?' · '+o.situs:' · '+L('không ghi địa chỉ','no address on file'));
         if(p?.exact){
@@ -197,6 +200,9 @@ const Site=(()=>{
           const row=el(steps,'div',null,'row');
           for(const o of p.list.filter(o=>o.ring).slice(0,8))button(row,label(o),()=>{if(id!==job.id)return;steps.querySelector('#site-zone-wait')?.remove();step(L('Thửa đất','Parcel'),label(o)+'. '+L('Bạn đã chọn thửa này.','You picked this parcel.'),true);use(o);});
         }
+        const waitMaps=el(steps,'p',L('• Nguy cơ cháy, ven biển, ngập lụt: đang tra bản đồ…','• Fire, coastal and flood maps: checking…'));waitMaps.id='site-maps-wait';
+        const [hints,fl]=await Promise.all([hintsP,flP]);waitMaps.remove();
+        if(id!==job.id)return;
         // T16 (H6): every mapped risk shows Yes, "not in the mapped area" or Unknown. Outside a map is never shown as a No.
         (data().sources.hints||[]).forEach((h,i)=>{
           const r=hints[i],name={fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay;
@@ -225,10 +231,10 @@ const Site=(()=>{
       drawZone();update();timingReport();
     }
     // T3: both zoning sources are checked for the parcel. One code from both means a confirmed zone; anything else needs review.
-    async function zoneStep(id){
+    async function zoneStep(id,pending){
       const j=data();if(!j||!countyRing)return;
       let codes=null;
-      try{codes=await Lookup.cityZones(countyRing);}catch{}
+      try{codes=await (pending||Lookup.cityZones(countyRing));}catch{}
       if(id!==job.id)return;
       if(codes)cityCodes=codes;
       const mine=local?.codes||[],res=Buildable.resolveZone({detected:local,cityCodes:codes},j);
@@ -264,7 +270,8 @@ const Site=(()=>{
       Object.assign(model,{point:null,geoid:'',zone:'',apn:'',answers:{},flood:null,fireVeryHigh:false});city.value='';setPoly(null,'');drawZone();
       steps.replaceChildren();
     }
-    address.oninput=()=>{pasteHint.hidden=true;if(model.point||go.disabled||steps.childElementCount)clearAddress();};
+    // T23: the app's zoning map (9 MB) starts loading as soon as an address is typed.
+    address.oninput=()=>{LocalZoning.preload?.().catch(()=>{});pasteHint.hidden=true;if(model.point||go.disabled||steps.childElementCount)clearAddress();};
     f1.onsubmit=async e=>{
       e.preventDefault();
       const text=address.value.trim();if(!text)return;

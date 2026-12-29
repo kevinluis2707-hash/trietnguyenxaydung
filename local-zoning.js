@@ -60,6 +60,6 @@ const LocalZoning=(()=>{
     }
     return {codes:[...hits].sort(),boundary};
   }
-  return {match,relation};
+  return {match,relation,preload:load};
 })();
 if(typeof module!=='undefined')module.exports=LocalZoning;
