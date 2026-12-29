@@ -225,6 +225,13 @@ const Real=(()=>{
     mesh.castShadow=o.cast!==false;mesh.receiveShadow=true;parent.add(mesh);return mesh;
   }
 
+  // A round bar from p to q (tile caps, downspouts).
+  function cyl(parent,p,q,r,m){
+    const a=new THREE.Vector3(...p),b=new THREE.Vector3(...q),dir=b.clone().sub(a),len=dir.length();
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),m);
+    mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+    mesh.castShadow=true;parent.add(mesh);return mesh;
+  }
   // A wall block with a stone-coloured base band. Same size as the old plain box.
   function wall(parent,w,h,d,m,x,y,z,o={}){
     const mesh=box(parent,w,h,d,m,x,y,z);
@@ -270,7 +277,35 @@ const Real=(()=>{
         box(r,.08,.08,along+2*ovG,M.gutter,sx*(a+ov+.05),eaveY-.05,0,{cast:false});
         // Soffit under the eave.
         box(r,ov,.03,along,M.soffit,sx*(a+ov/2),eaveY+ov*s/2-.02,0,{cast:false,rz:sx*Math.atan(s)});
+        // T22 Craftsman: exposed rafter tails under the eave, one every 2 ft.
+        if(o.rafters){const n=Math.max(2,Math.round(along/(2*FT)));for(let i=0;i<=n;i++)box(r,ov+.1,.1,.07,o.trim||M.fascia,sx*(a+ov/2+.05),eaveY+ov*s/2-.09,-along/2+along*i/n,{cast:false,rz:sx*Math.atan(s)});}
       }
+      // T22 Craftsman: knee braces under the rake at each gable end.
+      if(o.rafters)for(const side of [-1,1])for(const sx of [-1,1]){
+        const yr=u=>rise*(1-u)-t,x1=sx*a*.6,y1=yr(.6)-.8,x2=sx*a*.9,y2=yr(.9)-.04,len=Math.hypot(x2-x1,y2-y1);
+        box(r,len,.12,.12,o.trim||M.fascia,(x1+x2)/2,(y1+y2)/2,side*(L+.07),{rz:Math.atan2(y2-y1,x2-x1),cast:false});
+        box(r,.12,.8,.12,o.trim||M.fascia,x1,y1+.4,side*(L+.07),{cast:false});
+      }
+      // T22 Farmhouse: dormers on the slope that faces the street. They sit below the ridge and inside the roof.
+      if(o.dormers&&rise>1.1){
+        // Street-side slope; when the street faces a gable end, the +x/+z slope (the one the default camera sees).
+        // Solar panels sit in the middle 40% of that slope, so dormers go near the ends of the roof.
+        const fr=o.front||{x:0,z:1},dot=ridgeX?-fr.z:fr.x,solarSide=ridgeX?-1:1,sx=Math.abs(dot)<.5?solarSide:dot<0?-1:1;
+        const dh=Math.min(1.9,rise*.3),dr=dh*.5,dw=dh*1.25,xf=a*.55,yf=rise*(1-.55),dd=Math.min(a*.45,dh*a/rise+.3);
+        const cnt=along>dw*5?2:1;
+        for(let i=0;i<cnt;i++){
+          const zc=(cnt===1?-1:i?1:-1)*Math.max(along*.36-dw*.1,0),cx=sx*(xf-dd/2);
+          box(r,dd,dh,dw,o.wall||M.stucco,cx,yf+dh/2-.1,zc);
+          const ang=Math.atan2(dr,dw/2),sl=Math.hypot(dr,dw/2)+.15;
+          for(const sz of [-1,1])box(r,dd+.25,.08,sl,o.mat||M.shingle,cx+sx*.12,yf+dh-.1+dr/2+.02,zc+sz*(dw/4+.02),{rx:sz*ang});
+          const tri=new THREE.Shape();tri.moveTo(-dw/2,0);tri.lineTo(0,dr);tri.lineTo(dw/2,0);tri.closePath();
+          const tg=new THREE.Mesh(new THREE.ExtrudeGeometry(tri,{depth:.04,bevelEnabled:false}),o.wall||M.stucco);
+          tg.rotation.y=sx*Math.PI/2;tg.position.set(sx*xf,yf+dh-.1,zc);tg.castShadow=true;r.add(tg);
+          const wu=windowUnit(r,dw*.55,dh*.55,{glass:o.glass||M.frame,casing:o.casing,frame:o.frameMat,grid:[2,2]});
+          wu.rotation.y=sx*Math.PI/2;wu.position.set(sx*xf,yf+dh*.45,zc);
+        }
+      }
+      if(o.downspouts)for(const sx of [-1,1])for(const sz of [-1,1])cyl(r,[sx*(a+.1),eaveY-.05,sz*(L-.12)],[sx*(a+.1),-y+.05,sz*(L-.12)],.055,M.gutter);
     }else if(kind==='hip'){
       const A=a+ov,B=L+ov,e=-ov*s,rl=Math.max(0,L-a),geo=new THREE.BufferGeometry(),pos=[],uv=[];
       const tile=cover.userData.tile||1,k=Math.hypot(1,s);
@@ -288,6 +323,14 @@ const Real=(()=>{
       const m=new THREE.Mesh(geo,cover);m.castShadow=m.receiveShadow=true;r.add(m);
       for(const sx of [-1,1]){fasciaRun(2*B,sx*A,e-.1,0,Math.PI/2);fasciaRun(2*A,0,e-.1,sx*B);}
       box(r,2*A,.03,2*B,M.soffit,0,e-.18,0,{cast:false});
+      // T22 Spanish: round tile caps on the hips and ridge, and a row of tile noses along the eaves.
+      if(o.ridgeCap){
+        const cap=cover,rc=.08;
+        for(const sx of [-1,1])for(const sz of [-1,1])cyl(r,[sx*A,e+.04,sz*B],[0,rise+.04,sz*rl],rc,cap);
+        if(rl>0)cyl(r,[0,rise+.04,-rl],[0,rise+.04,rl],rc,cap);
+        for(const sx of [-1,1]){cyl(r,[sx*A,e-.02,-B],[sx*A,e-.02,B],.07,cap);cyl(r,[-A,e-.02,sx*B],[A,e-.02,sx*B],.07,cap);}
+      }
+      if(o.downspouts)for(const sx of [-1,1])for(const sz of [-1,1])cyl(r,[sx*(a+.08),e-.05,sz*(L-.12)],[sx*(a+.08),-y+.05,sz*(L-.12)],.055,M.gutter);
     }else if(kind==='shed'){
       // A shed roof rises over the whole width, not half of it.
       const ss=rise/across,tilt=Math.atan(ss),len=Math.hypot(across+2*ov,(across+2*ov)*ss);
@@ -322,12 +365,23 @@ const Real=(()=>{
       for(let j=1;j<ny;j++)box(g,ww-.06,.035,.02,f,0,-wh/2+wh*j/ny,.105,{cast:false});
     }
     box(g,ww+.42,.07,.2,c,0,-wh/2-.17,.1,{cast:false});
+    // T22: shutters beside street-side windows (Ranch, Traditional, Cottage).
+    if(o.shutters){const sw=ww*.36;for(const sx of [-1,1]){const px=sx*(ww/2+.16+sw/2);box(g,sw,wh+.04,.05,o.shutters,px,0,.06,{cast:false});for(const yy of [-1,0,1])box(g,sw-.06,.035,.03,o.shutters,px,yy*wh*.3,.1,{cast:false});}}
     box(g,ww+.4,.09,.09,c,0,wh/2+.17,.05,{cast:false});
     parent.add(g);return g;
   }
   // Front door with panels, a glass lite, casing, a step and a wall lamp.
   function door(parent,w,h,o={}){
     const g=new THREE.Group(),c=o.casing||M.casing,d=o.mat||M.wood;
+    // T22 Spanish: arched glass transom over the door with a curved casing.
+    if(o.arch){
+      const arc=(rad,depth,m,z)=>{const sh=new THREE.Shape();sh.moveTo(-rad,0);sh.absarc(0,0,rad,Math.PI,0,true);sh.closePath();
+        const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false,curveSegments:20}),m);mesh.position.set(0,h,z);g.add(mesh);};
+      arc(w/2+.15,.07,c,0);arc(w/2,.08,o.glass,.05);box(g,w,.05,.09,M.frame,0,h+.02,.1,{cast:false});
+    }
+    // T22 Modern: wood cladding behind the entry and a flat canopy over it.
+    if(o.panel)box(g,w+1.4,3.0,.04,M.wood,0,1.5,.005,{cast:false});
+    if(o.canopy)box(g,w+1.8,.1,1.3,o.casing||M.frame,0,h+.5,.65);
     box(g,w+.3,h+.18,.07,c,0,h/2+.09,.035,{cast:false});
     box(g,w,h,.09,d,0,h/2,.08,{cast:false});
     const pw=(w-.36)/2;
@@ -371,14 +425,14 @@ const Real=(()=>{
   // T19: eight house styles. Each sets the roof kind and pitch, the wall and roof coverings, trim, window frames
   // and grids, the front door and the base. Sizes and positions of the house never change; only the look does.
   const STYLES={
-    modern:     {vi:'Hiện đại',en:'Modern',roof:'flat',wall:['stucco','#F4F2EE'],casing:'#2A2E33',frame:'#1E2226',grid:null,door:['paint','#2B2B2B'],overhang:.6,pitch:1,parapet:.6},
-    farmhouse:  {porch:'plain',vi:'Modern Farmhouse',en:'Modern Farmhouse',roof:'gable',wall:['batten','#F8F7F3'],casing:'#F8F7F3',frame:'#1E2226',grid:[2,3],door:['paint','#1F2327'],cover:['metal','#2C3136'],pitch:1.45,overhang:1.2},
-    craftsman:  {porch:'craftsman',vi:'Craftsman',en:'Craftsman',roof:'gable',wall:['siding','#8C9A80'],casing:'#F3EFE4',frame:'#F3EFE4',grid:[3,1],door:['wood','#8A5A36'],cover:['shingle','#5C5852'],pitch:.85,overhang:2.2,base:['stone',.9]},
-    spanish:    {vi:'Tây Ban Nha',en:'Spanish',roof:'hip',wall:['stucco','#F1E4CF'],casing:'#F1E4CF',frame:'#3A2A20',grid:[2,2],door:['wood','#6A4026'],cover:['clay','#D9A184'],pitch:.8,overhang:.6},
-    ranch:      {porch:'plain',vi:'Ranch',en:'Ranch',roof:'hip',wall:['siding','#C6CFD5'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,2],door:['paint','#3E5A73'],cover:['shingle','#686C71'],pitch:.65,overhang:1.6,base:['brick',.9]},
-    midcentury: {vi:'Mid-century Modern',en:'Mid-century Modern',roof:'shed',wall:['batten','#A87A52'],casing:'#2A2E33',frame:'#2A2E33',grid:null,door:['paint','#D9892B'],cover:['metal','#3B4148'],pitch:.6,overhang:2},
-    traditional:{porch:'plain',vi:'Truyền thống',en:'Traditional',roof:'gable',wall:['brick','#FFFFFF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[3,2],door:['paint','#1F2A36'],cover:['shingle','#47494E'],pitch:1.2,overhang:1},
-    cottage:    {porch:'plain',vi:'Cottage',en:'Cottage',roof:'gable',wall:['stucco','#EFE5CF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,3],door:['paint','#8E2F2B'],cover:['shingle','#5E5A55'],pitch:1.5,overhang:.9,base:['stone',.9]}
+    modern:     {canopy:true,panel:true,vi:'Hiện đại',en:'Modern',roof:'flat',wall:['stucco','#F4F2EE'],casing:'#2A2E33',frame:'#1E2226',grid:null,door:['paint','#2B2B2B'],overhang:.6,pitch:1,parapet:.6},
+    farmhouse:  {dormers:true,porch:'plain',vi:'Modern Farmhouse',en:'Modern Farmhouse',roof:'gable',wall:['batten','#F8F7F3'],casing:'#F8F7F3',frame:'#1E2226',grid:[2,3],door:['paint','#1F2327'],cover:['metal','#2C3136'],pitch:1.45,overhang:1.2},
+    craftsman:  {rafters:true,porch:'craftsman',vi:'Craftsman',en:'Craftsman',roof:'gable',wall:['siding','#8C9A80'],casing:'#F3EFE4',frame:'#F3EFE4',grid:[3,1],door:['wood','#8A5A36'],cover:['shingle','#5C5852'],pitch:.85,overhang:2.2,base:['stone',.9]},
+    spanish:    {arch:true,ridgeCap:true,downspouts:true,vi:'Tây Ban Nha',en:'Spanish',roof:'hip',wall:['stucco','#F1E4CF'],casing:'#F1E4CF',frame:'#3A2A20',grid:[2,2],door:['wood','#6A4026'],cover:['clay','#D9A184'],pitch:.8,overhang:.6},
+    ranch:      {shutters:'#3E5A73',porch:'plain',vi:'Ranch',en:'Ranch',roof:'hip',wall:['siding','#C6CFD5'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,2],door:['paint','#3E5A73'],cover:['shingle','#686C71'],pitch:.65,overhang:1.6,base:['brick',.9]},
+    midcentury: {tallFront:true,vi:'Mid-century Modern',en:'Mid-century Modern',roof:'shed',wall:['batten','#A87A52'],casing:'#2A2E33',frame:'#2A2E33',grid:null,door:['paint','#D9892B'],cover:['metal','#3B4148'],pitch:.6,overhang:2},
+    traditional:{shutters:'#1F2A36',porch:'plain',vi:'Truyền thống',en:'Traditional',roof:'gable',wall:['brick','#FFFFFF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[3,2],door:['paint','#1F2A36'],cover:['shingle','#47494E'],pitch:1.2,overhang:1},
+    cottage:    {shutters:'#6B7F5E',porch:'plain',vi:'Cottage',en:'Cottage',roof:'gable',wall:['stucco','#EFE5CF'],casing:'#FBFAF7',frame:'#FBFAF7',grid:[2,3],door:['paint','#8E2F2B'],cover:['shingle','#5E5A55'],pitch:1.5,overhang:.9,base:['stone',.9]}
   };
   const looks={};
   // Materials for one style, made once and reused. Photo materials keep their photo; colours tint drawn ones.
@@ -393,6 +447,10 @@ const Real=(()=>{
       door:st.door[0]==='wood'?tint(['wood',st.door[1]]):plain(st.door[1]),
       porch:st.porch||null,base:st.base?{mat:M[st.base[0]]||M.plinth,h:st.base[1]}:null};
     l.frame.metalness=.2;
+    // T22 details.
+    Object.assign(l,{arch:!!st.arch,canopy:!!st.canopy,panel:!!st.panel,tallFront:!!st.tallFront,
+      roofExtras:{dormers:!!st.dormers,rafters:!!st.rafters,ridgeCap:!!st.ridgeCap,downspouts:!!st.downspouts,trim:l.casing,casing:l.casing,frameMat:l.frame},
+      shutters:st.shutters?plain(st.shutters):null});
     return looks[key]=l;
   }
   // Brick and stone arrive with the photos; drop cached looks so they pick them up.
@@ -477,7 +535,7 @@ const Real=(()=>{
     return {trees:trees.length,shrubs:Math.min(shrubs.length,low?10:24),paved:hard.length};
   }
 
-  return {landscape,STYLES,look,resetLooks,setup,whenPhotos,render,PHOTO,sky,boxUV,scaleUV,box,wall,roof,windowUnit,door,garage,M,FT,get ready(){return ready;},get low(){return low;}};
+  return {cyl,landscape,STYLES,look,resetLooks,setup,whenPhotos,render,PHOTO,sky,boxUV,scaleUV,box,wall,roof,windowUnit,door,garage,M,FT,get ready(){return ready;},get low(){return low;}};
 })();
 if(typeof window!=="undefined")window.Real=Real;
 if(typeof module!=="undefined")module.exports=Real;

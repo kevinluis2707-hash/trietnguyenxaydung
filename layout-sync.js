@@ -180,6 +180,9 @@ const LayoutSync=(()=>{
     const lk=R&&cadState.style?R.look(cadState.style):null;
     const wall=lk?lk.wall:R?(cadState.roof==='shed'?R.M.siding:R.M.stucco):cadState.roof==='shed'?MAT.cedar:cadState.roof==='hip'?MAT.alabaster:MAT.porcelain;
     const top=fs.at(-1),labels=[];
+    // T22: street direction in scene x/z, for dormers on the street-side slope.
+    const frontV={bottom:{x:0,z:1},top:{x:0,z:-1},left:{x:-1,z:0},right:{x:1,z:0}}[cadState.frontEdge]||{x:0,z:1};
+    const topBuilt=top.rooms.filter(Parcel.isBuilding),topFull=Math.abs(topBuilt.reduce((s,r)=>s+r.w*r.d,0)-top.bounds.w*top.bounds.d)<1;
     // Second floor cutaway lies next to the first, so both can be read: behind the house, else in front, else beside it.
     const a=fs[0].bounds,b=top.bounds;
     const shift=fs.length<2?[0,0]:a.y-5-b.d>=0?[0,a.y-5-b.y-b.d]:a.y+a.d+5+b.d<=cadState.lotD?[0,a.y+a.d+5-b.y]:[a.x+a.w+5-b.x,0];
@@ -205,7 +208,8 @@ const LayoutSync=(()=>{
           addWindows(env,x,z,w,d,{faces:['front','back','left','right'],ww:big?1.5:small?.8:1,wh:small?.8:1.4,levels:[small?1.9:1.6],
             skip:(face,px,pz)=>{
               const fx=px/k+cx,fy=pz/k+cz;
-              return inside(r,face,fx,fy)||outer.some(o=>(o.axis==='h'?Math.abs(o.x-fx)<o.w/2+2&&Math.abs(o.y-fy)<1:Math.abs(o.y-fy)<o.w/2+2&&Math.abs(o.x-fx)<1));
+              const room=o=>o.w/2+2+(lk?.panel&&o.kind==='entry'?2.2:0);
+              return inside(r,face,fx,fy)||outer.some(o=>(o.axis==='h'?Math.abs(o.x-fx)<room(o)&&Math.abs(o.y-fy)<1:Math.abs(o.y-fy)<room(o)&&Math.abs(o.x-fx)<1));
             }});
         }
         if(flagged.has(r))addBox(errors,w+.2,storyH+.3,d+.2,MAT.errorMat,x,base+(storyH+.3)/2,z,{cast:false,receive:false});
@@ -225,7 +229,7 @@ const LayoutSync=(()=>{
       const [x,z]=mid(p);
       // T21: a one-storey wing gets the same kind of roof and covering as the main roof.
       if(R){const main=cadState.roof,kind=main==='flat'?'flat':main==='shed'?'shed':'hip',cover=lk&&main!=='flat'?lk.cover:main==='hip'?R.M.clay:main==='shed'?R.M.metal:main==='flat'?R.M.membrane:R.M.shingle;
-        R.roof(envelope,kind,{x,z,w:p.w*k,d:p.d*k},storyH,kind==='flat'?0:Math.min(1.6,Math.min(p.w,p.d)*k*.22)*(lk?.pitch||1),{wall,mat:cover,overhang:lk?Math.min(1.4,lk.overhang):1,parapet:.3});}
+        R.roof(envelope,kind,{x,z,w:p.w*k,d:p.d*k},storyH,kind==='flat'?0:Math.min(1.6,Math.min(p.w,p.d)*k*.22)*(lk?.pitch||1),{wall,mat:cover,overhang:lk?Math.min(1.4,lk.overhang):1,parapet:.3,...(lk?{...lk.roofExtras,dormers:false}:{})});}
       else addBox(envelope,p.w*k+.1,.18,p.d*k+.1,MAT.slateDark,x,storyH+.09,z);
     }
     // T20: lawn paths, driveway, fence, trees and shrubs. Decoration only; sizes and the law check are untouched.
@@ -255,7 +259,8 @@ const LayoutSync=(()=>{
         const maxH=Studio.lotSummary().limits?.maxHeight,stories=fs.length;
         cadState.roofCapped=null;
         if(maxH&&rise>0&&stories*10+rise/k>maxH){const cap=Math.max(.3*k,(maxH-stories*10)*k);if(cap<rise){cadState.roofCapped={maxH,ft:Math.round(stories*10+rise/k)};rise=cap;}}
-        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall,mat:lk&&cadState.roof!=='flat'?lk.cover:undefined,overhang:lk?.overhang,parapet:lk?.parapet});
+        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall,mat:lk&&cadState.roof!=='flat'?lk.cover:undefined,overhang:lk?.overhang,parapet:lk?.parapet,
+          ...(lk?{...lk.roofExtras,downspouts:lk.roofExtras.downspouts&&topFull}:{}),front:frontV,glass:MAT.windowPane});
       }
       else if(cadState.roof==='flat')addBox(parent,w+.4,.22,d+.4,MAT.slateDark,x,y+.11,z);
       else if(cadState.roof==='shed'){rise=d*.07;addBox(parent,w+.5,.2,d+.5,MAT.slateDark,x,y+rise+.1,z,{rx:.14});}

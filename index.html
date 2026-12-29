@@ -2739,6 +2739,8 @@
     // Windows with frame, pane, mullion & sill. Faces: front(+z) back(-z) left(-x) right(+x)
     // T19: the current house style, if any. Safe before cadState exists (scenes built at page load).
     function styleLook() { try { return cadState.style && window.Real ? Real.look(cadState.style) : null; } catch (e) { return null; } }
+    // T22: which box face looks at the street ('front' is +z in the scene).
+    function streetFace() { try { return { bottom: 'front', top: 'back', left: 'left', right: 'right' }[cadState.frontEdge] || 'front'; } catch (e) { return 'front'; } }
     function addWindows(parent, cx, cz, w, d, o = {}) {
       const faces = o.faces || ['front', 'left', 'right'];
       const ww = o.ww || 1.1, wh = o.wh || 1.35;
@@ -2761,6 +2763,10 @@
             const rot = { front: 0, back: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[face];
             const lk = styleLook(), wo = { glass: MAT.windowPane };
             if (lk) Object.assign(wo, { grid: lk.grid, casing: lk.casing, frame: lk.frame }); else if (o.grid !== undefined) wo.grid = o.grid;
+            const street = lk && face === streetFace();
+            if (street && lk.shutters) wo.shutters = lk.shutters;
+            // Mid-century: big rooms get floor-to-ceiling glass on the street side.
+            if (street && lk.tallFront && ww >= 1.4) { const u = Real.windowUnit(parent, ww, 2.5, { ...wo, grid: [2, 1] }); const p0 = at(0); u.position.set(p0[0], 1.33, p0[1]); u.rotation.y = rot; continue; }
             levels.forEach(ly => { const u = Real.windowUnit(parent, ww, wh, wo); const p0 = at(0); u.position.set(p0[0], ly, p0[1]); u.rotation.y = rot; });
             continue;
           }
@@ -2780,7 +2786,7 @@
     // Front door (+z facing) with frame, handle & entry step
     function addDoor(parent, x, z, o = {}) {
       const w = o.w || 1.0, h = o.h || 2.15;
-      if (window.Real && Real.ready) { const lk = styleLook(); const g = Real.door(parent, w, h, { glass: MAT.windowPane, mat: lk?.door, casing: lk?.casing, porch: lk?.porch, cover: lk?.cover }); g.position.set(x, 0, z); return; }
+      if (window.Real && Real.ready) { const lk = styleLook(); const g = Real.door(parent, w, h, { glass: MAT.windowPane, mat: lk?.door, casing: lk?.casing, porch: lk?.porch, cover: lk?.cover, arch: lk?.arch, canopy: lk?.canopy, panel: lk?.panel }); g.position.set(x, 0, z); return; }
       addBox(parent, w + 0.24, h + 0.12, 0.06, MAT.trim, x, h / 2 + 0.06, z + 0.03, { cast: false });
       addBox(parent, w, h, 0.08, o.mat || MAT.door, x, h / 2, z + 0.07, { cast: false });
       addBox(parent, 0.07, 0.07, 0.12, MAT.mepElec, x + w * 0.34, h * 0.48, z + 0.13, { cast: false });
