@@ -134,7 +134,15 @@ const Site=(()=>{
     const reasons={network:['không kết nối được','could not connect'],refused:['dịch vụ từ chối','the service refused'],off:['chưa có nguồn chính thức dùng được','no working official source yet'],
       none:['không có kết quả','no result'],ambiguous:['có nhiều kết quả, cần tự chọn','several results, choose manually'],format:['dữ liệu không hợp lệ','invalid data']};
     const why=e=>L(...(reasons[e.code]||reasons.refused));
-    const step=(name,text,ok)=>el(steps,'p',(ok?'✓ ':'• ')+name+': '+text,ok?'':'warn');
+    // T23: ?timing=1 adds the time since the button press to each line, and a list of the map calls at the end.
+    const TIMING=new URLSearchParams(location.search).has('timing');let t0=0;
+    const since=()=>TIMING?' ['+Math.round(performance.now()-t0)+' ms]':'';
+    const step=(name,text,ok)=>el(steps,'p',(ok?'✓ ':'• ')+name+': '+text+since(),ok?'':'warn');
+    const timingReport=()=>{
+      if(!TIMING)return;
+      const box=el(steps,'pre',null,'timing');box.id='site-timing';box.style.cssText='font-size:11px;white-space:pre-wrap';
+      box.textContent='TIMING total '+Math.round(performance.now()-t0)+' ms\n'+Lookup.log.map(e=>e.name+' start '+Math.round(e.start-t0)+' ms, took '+Math.round(e.ms)+' ms').join('\n');
+    };
     async function locate(point,id){
       model.point=point;
       step(L('Tọa độ','Coordinates'),point.lat.toFixed(6)+', '+point.lng.toFixed(6),true);
@@ -214,7 +222,7 @@ const Site=(()=>{
         else step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập thấp.','minimal flood hazard.'),true);
         if(model.geoid==='0666000'&&!countyRing)step(L('Khu quy hoạch','Zone'),L('cần biết thửa đất trước. Chọn thửa ở trên hoặc nhập ranh ở mục 2.','the parcel is needed first. Pick it above or enter the lot in step 2.'),false).id='site-zone-wait';
       }
-      drawZone();update();
+      drawZone();update();timingReport();
     }
     // T3: both zoning sources are checked for the parcel. One code from both means a confirmed zone; anything else needs review.
     async function zoneStep(id){
@@ -243,7 +251,7 @@ const Site=(()=>{
       const stamp=++revision;
       checking=true;drawZone();update();
       let found;
-      try{found=await LocalZoning.match(ring);}
+      try{const s=performance.now();found=await LocalZoning.match(ring);Lookup.log.push({name:'localZones',start:s,ms:performance.now()-s});}
       catch{found={codes:[],unavailable:true};}
       if(stamp!==revision||id!==job.id||mapRing!==ring)return;
       local=found;checking=false;
@@ -261,7 +269,7 @@ const Site=(()=>{
       e.preventDefault();
       const text=address.value.trim();if(!text)return;
       // A new address must never keep the previous lot, zone or answers.
-      clearAddress();const id=job.id;go.disabled=true;
+      clearAddress();const id=job.id;go.disabled=true;t0=performance.now();Lookup.log.length=0;
       try{
         const list=await Lookup.geocode(text);if(id!==job.id)return;
         if(!list.length)step(L('Địa chỉ','Address'),L('không tìm thấy. Kiểm tra số nhà, thành phố, bang.','not found. Check number, city and state.'),false);

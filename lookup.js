@@ -126,6 +126,9 @@ const Lookup=(()=>{
     if(!Array.isArray(ring)||ring.length<4||ring.length>500||!ring.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85))throw fail('format');
     return ring;
   }
-  return {geocode,jurisdiction,locate,inside,parcel,zoning,cityZones,geojson,flood};
+  // T23: with ?timing=1 in the page address, each call records when it started and how long it took.
+  const log=[],timed=(name,fn)=>async(...a)=>{const s=performance.now();try{return await fn(...a);}finally{log.push({name:name==='inside'?(a[0]?.overlay||name):name,start:s,ms:performance.now()-s});}};
+  return {geocode:timed('geocode',geocode),jurisdiction:timed('jurisdiction',jurisdiction),locate:timed('locate',locate),inside:timed('inside',inside),
+    parcel:timed('parcel',parcel),zoning,cityZones:timed('cityZones',cityZones),geojson,flood:timed('flood',flood),log,timed};
 })();
 if(typeof module!=='undefined')module.exports=Lookup;
