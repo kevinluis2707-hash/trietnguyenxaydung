@@ -118,7 +118,7 @@ const Report=(()=>{
     function finish(){
       rect(75,1544,1125,2,'#d7e3ee');
       text(L('THIẾT KẾ SƠ BỘ  /  Không dùng để thi công hoặc xin phép','CONCEPT ONLY  /  Not for construction or permitting'),75,1590,22,muted,true,980);
-      text(String(pages.length+1).padStart(2,'0')+' / 08',1105,1590,23,blue,true,95);
+      text(String(pages.length+1).padStart(2,'0')+' / '+String(TOTAL).padStart(2,'0'),1105,1590,23,blue,true,95);
       const raw=atob(sheet.toDataURL('image/jpeg',.93).split(',')[1]);
       pages.push({jpg:Uint8Array.from(raw,c=>c.charCodeAt(0)),links});
     }
@@ -141,7 +141,10 @@ const Report=(()=>{
       text(new URL(url).hostname,690,y+32,23,muted,false,505);
       rect(75,y+50,1125,1,'#dbe4ed');y+=65;
     }
+    // T21: 7 pages, or 8 with the budget page when costs are shown.
+    const TOTAL=document.body.classList.contains('show-cost')?8:7;
     const project=site?.label||L('Hồ sơ thiết kế nhà ở','Residential design study');
+    const lot=Studio.lotSummary(s),county=!!(lot.apn&&s.outline);
     const zone=g?g.city+' · '+guideScope(g):L('Chưa chọn khu mẫu','No sample district selected');
     const area=n(p.area)+' ft²';
     const unknown=L('Cần xác minh','Unverified');
@@ -158,7 +161,7 @@ const Report=(()=>{
     row(L('Hình dạng','Geometry'),s.outline?s.outline.length+L(' đỉnh',' vertices'):L('Chữ nhật','Rectangle'));
     row(L('Khung bản vẽ','Drawing frame'),s.lotW+' × '+s.lotD+' ft');
     row(L('Diện tích lô','Lot area'),area);
-    row(L('Mặt tiền trên bản vẽ','Front edge'),s.outline?unknown:document.getElementById('cad-front').selectedOptions[0]?.textContent);
+    row(L('Mặt tiền trên bản vẽ','Front edge'),s.outline?(county&&lot.validEnv?L('Đã chọn khi tra lô','Set during the lot lookup'):unknown):document.getElementById('cad-front').selectedOptions[0]?.textContent);
     row(L('Ghim bản đồ','Map pin'),site?site.lat+', '+site.lng:L('Chưa ghim','No pin'));
     if(site)source('https://www.google.com/maps/search/?api=1&query='+site.lat+','+site.lng,L('Xem vị trí','Open location'));
     row(L('Chiều cao đã nhập','Entered height'),s.heightFt?s.heightFt+' ft':L('Chưa nhập','Not entered'));
@@ -167,10 +170,10 @@ const Report=(()=>{
     row(L('Kiểu mái','Roof'),document.getElementById('cad-roof').selectedOptions[0]?.textContent||unknown);
     row(L('Diện tích ở ước tính','Estimated living area'),p.overlap?unknown:n(e.condSf)+' ft²');
     // Real floors from layout-engine.js, when the page has it and the plan was drawn by it.
-    const real=typeof LayoutSync==='undefined'?null:LayoutSync.floors(),lot=Studio.lotSummary(s);
+    const real=typeof LayoutSync==='undefined'?null:LayoutSync.floors();
     if(real)row(L('Từng tầng','Each floor'),real.map(LayoutSync.areaText).join(' · '));
     if(lot.apn)row('APN · Zoning',lot.apn+' · '+(lot.zone||unknown)+(lot.unconfirmed?L(' (chưa xác nhận)',' (unconfirmed)'):''));
-    line(L('Điểm ghim và đường ranh tự vẽ chưa được đối chiếu với hồ sơ địa chính.','Map pin and drawn outline have not been surveyed or matched to parcel records.'));
+    line(county?L('Ranh lô lấy từ dữ liệu thửa đất của County (APN '+lot.apn+'), không phải bản đo đạc.','Lot lines come from County parcel data (APN '+lot.apn+'), not a survey.'):L('Điểm ghim và đường ranh tự vẽ chưa được đối chiếu với hồ sơ địa chính.','Map pin and drawn outline have not been surveyed or matched to parcel records.'));
     finish();
     start(L('Mặt bằng 2D','Floor plan'));
     const drawing=canvas(1125,1030);if(real)LayoutSync.sheet(drawing);else Studio.preview(drawing,s,true);ctx.drawImage(drawing,75,267);y=1325;
@@ -194,7 +197,18 @@ const Report=(()=>{
       const range=c.max==null?'≥ '+n(c.min):c.min?n(c.min)+'–'+n(c.max):'≤ '+n(c.max);
       row(names[c.key],(c.value==null?'?':n(c.value))+' '+c.unit+'  /  '+range+' '+c.unit,['low','high'].includes(c.state));
     }
-    if(!p.checks.length)line(L('Chưa có đủ quy tắc định lượng cho lựa chọn này.','No quantitative checks available for this selection.'));
+    // T21: for a studied County lot, compare the drawn house with the lot's legal limits.
+    const lim=lot.limits;let ruled=0;
+    if(lim&&real){
+      const sum=k=>real.reduce((t,f)=>t+(f.areas?.[k]||0),0),living=sum('living'),garage=sum('garage'),ex=Math.min(garage,lim.garageExclusion||0),counted=living+garage-ex;
+      if(lim.maxFloor!=null){row(L('Tổng sàn tính FAR','Floor area for FAR')+(ex?L(' (đã trừ '+n(ex)+' ft² gara)',' ('+n(ex)+' ft² garage excluded)'):''),n(counted)+' ft²  /  ≤ '+n(Math.floor(lim.maxFloor))+' ft²',counted>lim.maxFloor+.5);ruled++;}
+      const foot=(real[0]?.areas?.gross)||null;
+      if(foot&&lim.maxFootprint!=null){row(L('Chiếm đất tầng 1','Ground floor footprint'),n(foot)+' ft²  /  ≤ '+n(Math.floor(lim.maxFootprint))+' ft²',foot>lim.maxFootprint+.5);ruled++;}
+      if(lim.maxHeight){row(L('Chiều cao tối đa','Maximum height'),lim.maxHeight+' ft'+(s.heightFt?L(' · đã nhập ',' · entered ')+s.heightFt+' ft':L(' · chưa nhập chiều cao',' · height not entered')),!!(s.heightFt&&s.heightFt>lim.maxHeight));ruled++;}
+      const k=lim.setbacks;if(k){row(L('Khoảng lùi đã áp dụng','Setbacks applied'),L('trước ','front ')+n(k.front)+' · '+L('bên ','side ')+n(k.side)+' · '+L('giáp đường ','street ')+n(k.street)+' · '+L('sau ','rear ')+n(k.rear)+' ft');ruled++;}
+      row(L('Nhà nằm trong vùng xây','House inside the buildable area'),p.outside>0?L('Không','No'):L('Có','Yes'),p.outside>0);ruled++;
+    }
+    if(!p.checks.length&&!ruled)line(L('Chưa có đủ quy tắc định lượng cho lựa chọn này.','No quantitative checks available for this selection.'));
     line(L('Chỉ đối chiếu tiêu chí có dữ liệu. Kiểm tra từng ngoại lệ và phạm vi áp dụng ở trang nguồn.','Only available criteria are compared. Check exceptions and applicability using the linked sources.'));
     finish();
     start(L('Điểm cần xem lại','Items to review'));
@@ -210,7 +224,7 @@ const Report=(()=>{
     }
     for(const note of p.notes.slice(1))if(y<1380&&!/^(Thực tế|Measured) \//.test(note))line(note);
     if(!g)line(L('Cần xác nhận cơ quan cấp phép và mã khu đất.','Confirm the permitting authority and property district.'));
-    if(s.outline)line(L('Thửa đất tự vẽ cần được đo và kiểm tra khoảng lùi riêng.','Verify setbacks separately for a custom outline.'));
+    if(s.outline)line(county?L('Ranh County không phải bản đo đạc: cần đo đạc khi xin phép.','County lines are not a survey: a survey is needed for the permit.'):L('Thửa đất tự vẽ cần được đo và kiểm tra khoảng lùi riêng.','Verify setbacks separately for a custom outline.'));
     finish();
     // T10: the budget page follows SHOW_COST (index.html). v1 has no sourced local rates, so it is skipped.
     if(document.body.classList.contains('show-cost')){
@@ -258,14 +272,15 @@ const Report=(()=>{
     busy=true;Studio.cancel();
     const buttons=[...document.querySelectorAll('[data-report]')];
     for(const b of buttons)b.disabled=true;
-    showToast(L('Đang dựng 8 trang PDF…','Rendering 8 PDF pages…'));
+    showToast(L('Đang dựng báo cáo PDF…','Rendering the PDF report…'));
     try{
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       const blob=encode(compose());
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-      a.download='Beehive-'+(currentGuide()?.city||'Plan').replaceAll(' ','-')+'.pdf';
+      const apn=Studio.lotSummary(cadState).apn;
+      a.download='Beehive-'+(apn?'APN-'+apn:(currentGuide()?.city||'Plan').replaceAll(' ','-'))+'.pdf';
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-      showToast(L('Đã tạo báo cáo 8 trang.','8-page report created.'));
+      showToast(L('Đã tạo báo cáo PDF.','PDF report created.'));
     }catch(err){
       console.error(err);showToast(L('Không tạo được PDF. Kiểm tra WebGL và thử lại.','Could not create PDF. Check WebGL and retry.'));
     }finally{busy=false;for(const b of buttons)b.disabled=false;}

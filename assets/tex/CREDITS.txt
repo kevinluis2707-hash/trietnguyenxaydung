@@ -1,0 +1,10 @@
+Photo materials in this folder come from Poly Haven (https://polyhaven.com), released under CC0 (public domain).
+Resized and evened out for the Beehive app. Drawn textures (asphalt shingle, siding, metal, grass) are made in code in realism.js.
+
+stucco.jpg / stucco_n.jpg: white_stucco by Amal Kumar, https://polyhaven.com/a/white_stucco
+brick.jpg / brick_n.jpg: red_brick by Rob Tuytel, https://polyhaven.com/a/red_brick
+stone.jpg / stone_n.jpg: rustic_stone_wall_02 by Amal Kumar, https://polyhaven.com/a/rustic_stone_wall_02
+clay.jpg / clay_n.jpg: clay_roof_tiles_02 by Amal Kumar, https://polyhaven.com/a/clay_roof_tiles_02
+concrete.jpg / concrete_n.jpg: concrete_floor_02 by Rob Tuytel, https://polyhaven.com/a/concrete_floor_02
+wood.jpg / wood_n.jpg: oak_veneer_01 by Jenelle van Heerden, https://polyhaven.com/a/oak_veneer_01
+sky.jpg: kloofendal_48d_partly_cloudy_puresky by Greg Zaal (sky edits: Jarod Guest), https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

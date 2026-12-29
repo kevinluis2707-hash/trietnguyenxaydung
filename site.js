@@ -29,7 +29,7 @@ const Site=(()=>{
     // Public parcel facts only. The typed address, the county address and owner details never go in here.
     // The area was studied for lot.service, so for another kind of project it stays a simulation.
     cadState.envelope=structuredClone({poly:lot.poly,zone:lot.zone,zoneCode:lot.zoneCode,apn:lot.apn,lotArea:lot.lotArea,buildableArea:lot.buildableArea,
-      lotRing:lot.lotRing,envelopeRing:lot.envelopeRing,unconfirmed:lot.unconfirmed||service!==lot.service,missing:lot.missing,key:Studio.envelopeKey(cadState)});
+      lotRing:lot.lotRing,envelopeRing:lot.envelopeRing,limits:lot.limits||null,unconfirmed:lot.unconfirmed||service!==lot.service,missing:lot.missing,key:Studio.envelopeKey(cadState)});
     document.getElementById('cad-lot-w').value=lotW;document.getElementById('cad-lot-d').value=lotD;
     last=lot;
   }

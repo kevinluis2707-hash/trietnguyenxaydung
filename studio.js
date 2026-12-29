@@ -184,7 +184,8 @@ const Studio=(()=>{
     const buildableArea=validEnv&&Number.isFinite(env.buildableArea)?env.buildableArea:(buildPoly?(buildPoly.length>=3?Parcel.surface(buildPoly):0):null);
     const lotRing=known&&Array.isArray(env.lotRing)?env.lotRing:null;
     const envelopeRing=validEnv&&Array.isArray(env.envelopeRing)?env.envelopeRing:null;
-    return {validEnv,mode,lotPoly,buildPoly,apn,zone,lotArea,buildableArea,lotRing,envelopeRing,unconfirmed:!!(validEnv&&env.unconfirmed),warning};
+    const limits=validEnv&&env.limits?env.limits:null;
+    return {validEnv,mode,lotPoly,buildPoly,apn,zone,lotArea,buildableArea,lotRing,envelopeRing,limits,unconfirmed:!!(validEnv&&env.unconfirmed),warning};
   }
   function paintZones(ctx,ox,oy,sc,sum,isNight=false){
     if(!sum?.lotPoly?.length)return;
@@ -241,6 +242,7 @@ const Studio=(()=>{
     const shape=new THREE.Shape(cadState.outline.map(p=>new THREE.Vector2((p.x-cadState.lotW/2)*k,(cadState.lotD/2-p.y)*k)));
     const geom=new THREE.ExtrudeGeometry(shape,{depth:.1,bevelEnabled:false});
     geom.rotateX(-Math.PI/2);
+    if(window.Real&&Real.ready&&MAT.lawn.userData.tile)Real.scaleUV(geom,MAT.lawn.userData.tile);
     const mesh=new THREE.Mesh(geom,MAT.lawn);mesh.name='custom-lot';mesh.receiveShadow=true;
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom),edgeCobalt));group.add(mesh);
   }

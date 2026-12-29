@@ -345,7 +345,17 @@ const AppFlow=(()=>{
     if(lot&&limits.maxFloor==null&&typeof Advice!=='undefined'){const o=Advice.options(lot,HousingData['0666000']);if(o.floor)limits.maxFloor=o.floor;}
     const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
     const key=JSON.stringify([needs,site]);
-    if(drawn.key!==key)drawn={key,...LayoutEngine.design(needs,site)};
+    if(drawn.key!==key){
+      let r=LayoutEngine.design(needs,site);
+      // T21: a large house (often the "use the full floor area" option) can be too big for the rooms asked.
+      // Add up to 3 bedrooms, each with half a bath, before giving up, and say so on the design button.
+      for(let k=1;!r.ok&&r.code==='rooms-few'&&k<=3;k++){
+        const b=(r.needs?.beds||needs.beds||3),t=(r.needs?.baths||needs.baths||2);
+        const r2=LayoutEngine.design({...needs,beds:b+1,baths:t+.5},site);
+        r=r2.ok?{...r2,addedBeds:(r.addedBeds||0)+1}:{...r2,addedBeds:(r.addedBeds||0)+1};
+      }
+      drawn={key,...r};
+    }
     return {...drawn,zip,budget:max,afford,limits,setbacks:!!(lot||sum.buildPoly),cost:null};
   }
   // T10: the drawn design checked against the lot's legal limits, so the person sees it stays inside them.
@@ -366,7 +376,8 @@ const AppFlow=(()=>{
   }
   function drawnNote(d){
     const s=d.summary,n=d.plan.stories;
-    return [n+L(' tầng',n===1?' floor':' floors'),area(s.living)+(n>1?' ('+s.floors.map(f=>L('tầng ','floor ')+f.level+': '+area(f.living)).join(', ')+')':''),s.beds+L(' phòng ngủ',' bed'),s.baths+L(' phòng tắm',' bath'),
+    const added=d.addedBeds?[L('đã thêm '+d.addedBeds+' phòng ngủ cho vừa diện tích','added '+d.addedBeds+' bedroom'+(d.addedBeds>1?'s':'')+' to fit the area')]:[];
+    return [...added,n+L(' tầng',n===1?' floor':' floors'),area(s.living)+(n>1?' ('+s.floors.map(f=>L('tầng ','floor ')+f.level+': '+area(f.living)).join(', ')+')':''),s.beds+L(' phòng ngủ',' bed'),s.baths+L(' phòng tắm',' bath'),
       s.garage?L('gara ','garage ')+area(s.garage):L('không có gara','no garage')].join(' · ');
   }
 

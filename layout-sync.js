@@ -174,7 +174,9 @@ const LayoutSync=(()=>{
       return null;
     }
     const at=(parent,y)=>{const g=new THREE.Group();g.position.y=y;parent.add(g);return g;};
-    const wall=cadState.roof==='shed'?MAT.cedar:cadState.roof==='hip'?MAT.alabaster:MAT.porcelain;
+    const R=window.Real&&Real.ready?Real:null;
+    // T18: textured walls when the device draws 3D; the old flat colours otherwise.
+    const wall=R?(cadState.roof==='shed'?R.M.siding:R.M.stucco):cadState.roof==='shed'?MAT.cedar:cadState.roof==='hip'?MAT.alabaster:MAT.porcelain;
     const top=fs.at(-1),labels=[];
     // Second floor cutaway lies next to the first, so both can be read: behind the house, else in front, else beside it.
     const a=fs[0].bounds,b=top.bounds;
@@ -186,9 +188,10 @@ const LayoutSync=(()=>{
       const full=Math.abs(built.reduce((s,r)=>s+r.w*r.d,0)-f.bounds.w*f.bounds.d)<1;
       for(const r of full?[f.bounds]:built){
         const [x,z]=mid(r);
-        addBox(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{edges:true});
+        if(R)R.wall(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{base:f.level===1});
+        else addBox(env,r.w*k,storyH,r.d*k,wall,x,storyH/2,z,{edges:true});
         if(f.level===1)addBox(foundation,r.w*k+.15,.3,r.d*k+.15,MAT.concrete,x,.15,z,{cast:false});
-        else addBox(env,r.w*k+.08,.14,r.d*k+.08,MAT.trim,x,0,z,{cast:false});
+        else addBox(env,r.w*k+.08,.14,r.d*k+.08,R?R.M.casing:MAT.trim,x,0,z,{cast:false});
       }
       const outer=f.doors.filter(d=>d.rooms[1]==='out');
       for(const r of built){
@@ -217,7 +220,11 @@ const LayoutSync=(()=>{
     roof(envelope,b,fs.length*storyH);
     // Parts of floor 1 that floor 2 does not cover get their own low roof.
     if(fs.length>1)for(const r of fs[0].rooms.filter(Parcel.isBuilding))for(const p of minus(r,b)){
-      const [x,z]=mid(p);addBox(envelope,p.w*k+.1,.18,p.d*k+.1,MAT.slateDark,x,storyH+.09,z);
+      const [x,z]=mid(p);
+      // T21: a one-storey wing gets the same kind of roof and covering as the main roof.
+      if(R){const main=cadState.roof,kind=main==='flat'?'flat':main==='shed'?'shed':'hip',cover=main==='hip'?R.M.clay:main==='shed'?R.M.metal:main==='flat'?R.M.membrane:R.M.shingle;
+        R.roof(envelope,kind,{x,z,w:p.w*k,d:p.d*k},storyH,kind==='flat'?0:Math.min(1.6,Math.min(p.w,p.d)*k*.22),{wall,mat:cover,overhang:1,parapet:.3});}
+      else addBox(envelope,p.w*k+.1,.18,p.d*k+.1,MAT.slateDark,x,storyH+.09,z);
     }
     return labels;
 
@@ -229,7 +236,11 @@ const LayoutSync=(()=>{
     function roof(parent,b,y){
       const [x,z]=mid(b),w=b.w*k,d=b.d*k,ridgeX=w>=d,across=ridgeX?d:w,along=ridgeX?w:d;
       let rise=0;
-      if(cadState.roof==='flat')addBox(parent,w+.4,.22,d+.4,MAT.slateDark,x,y+.11,z);
+      if(R){
+        rise=cadState.roof==='flat'?0:cadState.roof==='shed'?d*.07:Math.min(3.2,across*.24);
+        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall});
+      }
+      else if(cadState.roof==='flat')addBox(parent,w+.4,.22,d+.4,MAT.slateDark,x,y+.11,z);
       else if(cadState.roof==='shed'){rise=d*.07;addBox(parent,w+.5,.2,d+.5,MAT.slateDark,x,y+rise+.1,z,{rx:.14});}
       else{
         rise=Math.min(3.2,across*.24);

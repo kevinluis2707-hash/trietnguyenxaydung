@@ -2022,6 +2022,7 @@
   <script src="parcel.js?v=105b3af98c0d"></script>
   <dialog id="studio-dialog"><header><h2></h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()">×</button></header><div id="studio-content"></div></dialog>
   <script src="studio.js?v=fcbf01592f3e"></script>
+  <script src="realism.js"></script>
   <script src="housing-data/bundle.js"></script>
   <script src="housing-data/sd-rules-2026.js"></script>
   <script src="advice.js"></script>
@@ -2504,9 +2505,9 @@
     }, { passive: false });
 
     // Lighting
-    const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#CBD5E1', 0.92);
+    const hemiLight = new THREE.HemisphereLight('#F2F6FF', '#B8B09F', 0.62);
     scene.add(hemiLight);
-    const sunLight = new THREE.DirectionalLight('#FFFDF8', 1.35);
+    const sunLight = new THREE.DirectionalLight('#FFF3E0', 1.75);
     sunLight.position.set(45, 68, 38);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
@@ -2623,11 +2624,15 @@
     MAT.hydrant = new THREE.MeshStandardMaterial({ color: '#EAB308', roughness: 0.45, metalness: 0.2 });
 
     const ENV_PALETTE = {
-      day: { ground: '#E6EEF5', road: '#6F7E94', sidewalk: '#F6F9FC', curb: '#E2E8F0', lawn: '#C6DFBE', pad: '#FFFFFF', driveway: '#DCE5EE', hedge: '#5E8A65', foliage: '#629667', palmLeaf: '#4D8550', neighborWall: '#E2E9F1', neighborRoof: '#94A3B8', exposure: 1.06, grid: 0.12, glow: [0.28, 0.04], lampPool: 0.0, lampPt: 0.0, carLight: 0.35 },
+      day: { ground: '#D5DDCF', road: '#6F7E94', sidewalk: '#F6F9FC', curb: '#E2E8F0', lawn: '#93BC74', pad: '#FFFFFF', driveway: '#DCE5EE', hedge: '#5E8A65', foliage: '#629667', palmLeaf: '#4D8550', neighborWall: '#E2E9F1', neighborRoof: '#94A3B8', exposure: 1.06, grid: 0.12, glow: [0.28, 0.04], lampPool: 0.0, lampPt: 0.0, carLight: 0.35 },
       sunset: { ground: '#EFE0CE', road: '#666575', sidewalk: '#F7EFE6', curb: '#E5D8CA', lawn: '#C5D3AC', pad: '#FFF8F0', driveway: '#E4D7CA', hedge: '#637D54', foliage: '#678757', palmLeaf: '#537646', neighborWall: '#E6D6C6', neighborRoof: '#8C8288', exposure: 1.02, grid: 0.09, glow: [0.72, 0.42], lampPool: 0.28, lampPt: 0.42, carLight: 1.0 },
       night: { ground: '#0F1829', road: '#151F32', sidewalk: '#283652', curb: '#334463', lawn: '#1A2F24', pad: '#1A2540', driveway: '#23314D', hedge: '#264232', foliage: '#244232', palmLeaf: '#1E3A2B', neighborWall: '#182338', neighborRoof: '#111A2B', exposure: 1.18, grid: 0.06, glow: [1.45, 0.98], lampPool: 0.55, lampPt: 1.25, carLight: 1.75 }
     };
     ['ground', 'road', 'sidewalk', 'curb', 'lawn', 'pad', 'driveway', 'hedge', 'foliage', 'palmLeaf', 'neighborWall', 'neighborRoof'].forEach(k => { if (MAT[k] && ENV_PALETTE.day[k]) MAT[k].color.set(ENV_PALETTE.day[k]); });
+    // T18: textures, sky and realistic glass. Does nothing when the device has no 3D.
+    if (window.Real && Real.setup({ scene, renderer, MAT, sun: sunLight })) { scene.fog.color.set('#E3EBF2'); scene.fog.near = 140; scene.fog.far = 320; }
+    // Rebuild the studio house once photo materials arrive, so its UVs use their real size.
+    if (window.Real) Real.whenPhotos(() => { clearTimeout(window.__photoRebuild); window.__photoRebuild = setTimeout(() => { if (typeof buildCustom3DFromCAD === 'function' && typeof custom3DGroup !== 'undefined' && custom3DGroup.children.length) buildCustom3DFromCAD(); }, 250); });
 
     const edgeGray = new THREE.LineBasicMaterial({ color: '#64748B', transparent: true, opacity: 0.32 });
     const edgeCobalt = new THREE.LineBasicMaterial({ color: '#2563EB', transparent: true, opacity: 0.9 });
@@ -2750,6 +2755,11 @@
           if (o.skip && o.skip(face, x, z)) continue;
           const sgn = (face === 'front' || face === 'right') ? 1 : -1;
           const at = dist => (face === 'front' || face === 'back') ? [x, z + sgn * dist] : [x + sgn * dist, z];
+          if (window.Real && Real.ready) {
+            const rot = { front: 0, back: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[face];
+            levels.forEach(ly => { const u = Real.windowUnit(parent, ww, wh, { glass: MAT.windowPane, grid: o.grid }); const p0 = at(0); u.position.set(p0[0], ly, p0[1]); u.rotation.y = rot; });
+            continue;
+          }
           levels.forEach(ly => {
             let p = at(0.03);
             addBox(parent, ww + 0.2, wh + 0.2, 0.06, MAT.trim, p[0], ly, p[1], { ry, cast: false });
@@ -2766,6 +2776,7 @@
     // Front door (+z facing) with frame, handle & entry step
     function addDoor(parent, x, z, o = {}) {
       const w = o.w || 1.0, h = o.h || 2.15;
+      if (window.Real && Real.ready) { const g = Real.door(parent, w, h, { glass: MAT.windowPane }); g.position.set(x, 0, z); return; }
       addBox(parent, w + 0.24, h + 0.12, 0.06, MAT.trim, x, h / 2 + 0.06, z + 0.03, { cast: false });
       addBox(parent, w, h, 0.08, o.mat || MAT.door, x, h / 2, z + 0.07, { cast: false });
       addBox(parent, 0.07, 0.07, 0.12, MAT.mepElec, x + w * 0.34, h * 0.48, z + 0.13, { cast: false });
@@ -2774,6 +2785,7 @@
 
     // Sectional garage door (+z facing)
     function addGarageDoor(parent, x, z, w = 3.2, h = 2.3) {
+      if (window.Real && Real.ready) { const g = Real.garage(parent, w, h, { glass: MAT.windowPane }); g.position.set(x, 0, z); return; }
       addBox(parent, w + 0.24, h + 0.12, 0.06, MAT.trim, x, h / 2 + 0.06, z + 0.03, { cast: false });
       addBox(parent, w, h, 0.08, MAT.garageDoor, x, h / 2, z + 0.07, { cast: false });
       for (let k = 1; k < 4; k++) addBox(parent, w, 0.04, 0.03, MAT.trim, x, (h / 4) * k, z + 0.12, { cast: false });
@@ -4693,8 +4705,10 @@
           if (r.type === 'kitchen' || r.type === 'bath') buildMEP(mepGroup, w - 0.4, storyH, d - 0.4, x, z);
 
           // Exterior shell
-          const wallMat = r.type === 'garage' ? MAT.alabaster : (cadState.roof === 'shed' ? MAT.cedar : (cadState.roof === 'hip' ? MAT.alabaster : MAT.porcelain));
-          addBox(envGroup, w, totalH, d, wallMat, x, totalH / 2, z, { edges: true });
+          const RR = window.Real && Real.ready ? Real : null;
+          const wallMat = RR ? (cadState.roof === 'shed' ? RR.M.siding : RR.M.stucco) : r.type === 'garage' ? MAT.alabaster : (cadState.roof === 'shed' ? MAT.cedar : (cadState.roof === 'hip' ? MAT.alabaster : MAT.porcelain));
+          if (RR) RR.wall(envGroup, w, totalH, d, wallMat, x, totalH / 2, z, { base: true });
+          else addBox(envGroup, w, totalH, d, wallMat, x, totalH / 2, z, { edges: true });
           if (cadState.stories === 2) addBox(envGroup, w + 0.08, 0.14, d + 0.08, MAT.trim, x, storyH, z, { cast: false });
 
           // Openings only on exterior walls
@@ -4721,7 +4735,10 @@
 
           // Roof — gables run along the longer side of each room
           const ridgeX = r.w >= r.d;
-          if (cadState.roof === 'flat') {
+          if (RR) {
+            const span = ridgeX ? d : w;
+            RR.roof(envGroup, cadState.roof, { x, z, w, d }, totalH, cadState.roof === 'flat' ? 0 : cadState.roof === 'shed' ? d * 0.07 : Math.min(2.2, Math.max(0.9, span * 0.32)), { wall: wallMat });
+          } else if (cadState.roof === 'flat') {
             addBox(envGroup, w + 0.35, 0.22, d + 0.35, MAT.slateDark, x, totalH + 0.11, z);
           } else if (cadState.roof === 'shed') {
             addBox(envGroup, w + 0.4, 0.2, d + 0.45, MAT.slateDark, x, totalH + 0.32, z, { rx: 0.14 });
@@ -4812,17 +4829,17 @@
       MAT.headlight.emissiveIntensity = pal.carLight;
       MAT.taillight.emissiveIntensity = pal.carLight * 0.85;
       if (mode === 'day') {
-        scene.background.set('#EEF3F8'); scene.fog.color.set('#EEF3F8');
-        hemiLight.color.set('#FFFFFF'); hemiLight.intensity = 0.92;
-        sunLight.color.set('#FFFDF8'); sunLight.intensity = 1.35; sunLight.position.set(45, 68, 38);
+        if (!(window.Real && Real.sky(scene, 'day'))) { scene.background.set('#EEF3F8'); scene.fog.color.set('#EEF3F8'); }
+        hemiLight.color.set('#F2F6FF'); hemiLight.intensity = 0.62;
+        sunLight.color.set('#FFF3E0'); sunLight.intensity = 1.75; sunLight.position.set(45, 68, 38);
         MAT.warmGlow.emissiveIntensity = 0.28;
       } else if (mode === 'sunset') {
-        scene.background.set('#F5E2CF'); scene.fog.color.set('#F5E2CF');
+        if (!(window.Real && Real.sky(scene, 'sunset'))) scene.background.set('#F5E2CF'); scene.fog.color.set('#F5E2CF');
         hemiLight.color.set('#FFEDD5'); hemiLight.intensity = 0.78;
         sunLight.color.set('#FB923C'); sunLight.intensity = 1.65; sunLight.position.set(-56, 20, 42);
         MAT.warmGlow.emissiveIntensity = 0.65;
       } else {
-        scene.background.set('#0B1324'); scene.fog.color.set('#0B1324');
+        if (!(window.Real && Real.sky(scene, 'night'))) scene.background.set('#0B1324'); scene.fog.color.set('#0B1324');
         hemiLight.color.set('#38BDF8'); hemiLight.intensity = 0.42;
         sunLight.color.set('#60A5FA'); sunLight.intensity = 0.72; sunLight.position.set(34, 54, 34);
         MAT.warmGlow.emissiveIntensity = 1.35;
@@ -5063,7 +5080,7 @@
         });
       }
 
-      renderer.render(scene, camera);
+      if (!(window.Real && Real.render(renderer, scene, camera, ws3ViewMode === 'solid' && !document.body.classList.contains('night-mode')))) renderer.render(scene, camera);
     }
 
 
