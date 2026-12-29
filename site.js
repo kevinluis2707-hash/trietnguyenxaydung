@@ -177,7 +177,7 @@ const Site=(()=>{
         if(id!==job.id)return;
         // T23: fire, coastal and flood maps start now and run while the parcel and zone steps go on.
         // The coastal map is slow (about 9 s), so the zone result no longer waits for it.
-        const hintsP=Promise.allSettled((data().sources.hints||[]).map(h=>Lookup.inside(h,on||point)));
+        const hintEach=(data().sources.hints||[]).map(h=>Lookup.inside(h,on||point).then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason})));
         const flP=Lookup.flood(on||point).then(v=>({v}),()=>null);
         const use=async o=>{
           setPoly(Buildable.fromLngLat(o.ring),'gis',-1,o.ring);
@@ -200,12 +200,14 @@ const Site=(()=>{
           const row=el(steps,'div',null,'row');
           for(const o of p.list.filter(o=>o.ring).slice(0,8))button(row,label(o),()=>{if(id!==job.id)return;steps.querySelector('#site-zone-wait')?.remove();step(L('Thửa đất','Parcel'),label(o)+'. '+L('Bạn đã chọn thửa này.','You picked this parcel.'),true);use(o);});
         }
-        const waitMaps=el(steps,'p',L('• Nguy cơ cháy, ven biển, ngập lụt: đang tra bản đồ…','• Fire, coastal and flood maps: checking…'));waitMaps.id='site-maps-wait';
-        const [hints,fl]=await Promise.all([hintsP,flP]);waitMaps.remove();
-        if(id!==job.id)return;
+        // T23: each map result shows as soon as it arrives, in a fixed place, so a slow map does not hold back the others.
+        const hintList=data().sources.hints||[];
+        const mapName=h=>({fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay);
+        const slots=[...hintList.map(h=>el(steps,'p','• '+mapName(h)+': '+L('đang tra bản đồ…','checking the map…'))),el(steps,'p','• '+L('Ngập lụt (FEMA): đang tra bản đồ…','Flood (FEMA): checking the map…'))];
+        const into=(slot,show)=>{if(id!==job.id)return;const before=steps.lastElementChild;show();const added=steps.lastElementChild;if(added!==before)slot.replaceWith(added);else slot.remove();drawZone();update();};
         // T16 (H6): every mapped risk shows Yes, "not in the mapped area" or Unknown. Outside a map is never shown as a No.
-        (data().sources.hints||[]).forEach((h,i)=>{
-          const r=hints[i],name={fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay;
+        const showHint=(h,r)=>{
+          const name={fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay;
           if(r?.status!=='fulfilled'){step(name,L('không tra được bản đồ lúc này · Không rõ. Trả lời ở mục 3 nếu bạn biết.','the map did not answer · Unknown. Answer in step 3 if you know.'),false);return;}
           if(r.value){
             model.answers[h.overlay]='yes';
@@ -217,15 +219,20 @@ const Site=(()=>{
           step(name,h.overlay==='fire'
             ?L('không nằm trong vùng Very High đã lập bản đồ. App chưa có bản đồ vùng High; trả lời ở mục 3 nếu bạn biết.','not in the mapped Very High zone. The app has no High zone map; answer in step 3 if you know.')
             :L('không nằm trong lớp phủ ven biển đã lập bản đồ. Thành phố xác nhận khi xét hồ sơ.','not in the mapped Coastal Overlay Zone. The City confirms at plan review.'),true);
-        });
-        // T5: FEMA flood zone at the parcel point. A FEMA map is the federal source; the city sets the building rules.
-        const floodName=L('Ngập lụt (FEMA)','Flood (FEMA)');
-        model.flood=fl?.v||null;
-        if(!fl)step(floodName,L('không tra được bản đồ FEMA lúc này. Xem msc.fema.gov.','the FEMA map did not answer. Check msc.fema.gov.'),false);
-        else if(!fl.v)step(floodName,L('FEMA không có bản đồ cho điểm này.','FEMA has no map for this point.'),false);
-        else if(fl.v.sfha)step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('vùng ngập lụt đặc biệt (khả năng ngập 1% mỗi năm). Thường phải mua bảo hiểm lũ nếu vay thế chấp, và xây sửa phải theo quy định chống lũ. Cần xác minh với thành phố.','special flood hazard area (1% annual chance). Flood insurance is usually required with a mortgage, and work must follow flood rules. Verify with the city.'),false);
-        else if(/0\.2/.test(fl.v.sub))step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập vừa (khả năng 0,2% mỗi năm).','moderate flood risk (0.2% annual chance).'),true);
-        else step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập thấp.','minimal flood hazard.'),true);
+        };
+        const showFlood=fl=>{
+          const floodName=L('Ngập lụt (FEMA)','Flood (FEMA)');
+          model.flood=fl?.v||null;
+          if(!fl)step(floodName,L('không tra được bản đồ FEMA lúc này. Xem msc.fema.gov.','the FEMA map did not answer. Check msc.fema.gov.'),false);
+          else if(!fl.v)step(floodName,L('FEMA không có bản đồ cho điểm này.','FEMA has no map for this point.'),false);
+          else if(fl.v.sfha)step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('vùng ngập lụt đặc biệt (khả năng ngập 1% mỗi năm). Thường phải mua bảo hiểm lũ nếu vay thế chấp, và xây sửa phải theo quy định chống lũ. Cần xác minh với thành phố.','special flood hazard area (1% annual chance). Flood insurance is usually required with a mortgage, and work must follow flood rules. Verify with the city.'),false);
+          else if(/0\.2/.test(fl.v.sub))step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập vừa (khả năng 0,2% mỗi năm).','moderate flood risk (0.2% annual chance).'),true);
+          else step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập thấp.','minimal flood hazard.'),true);
+        };
+        await Promise.all([
+          ...hintList.map((h,i)=>hintEach[i].then(r=>into(slots[i],()=>showHint(h,r)))),
+          flP.then(fl=>into(slots.at(-1),()=>showFlood(fl)))]);
+        if(id!==job.id)return;
         if(model.geoid==='0666000'&&!countyRing)step(L('Khu quy hoạch','Zone'),L('cần biết thửa đất trước. Chọn thửa ở trên hoặc nhập ranh ở mục 2.','the parcel is needed first. Pick it above or enter the lot in step 2.'),false).id='site-zone-wait';
       }
       drawZone();update();timingReport();
