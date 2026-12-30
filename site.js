@@ -216,9 +216,16 @@ const Site=(()=>{
             step(name,(h.overlay==='fire'?L('vùng Very High · ','Very High zone · '):L('lớp phủ ven biển · ','Coastal Overlay Zone · '))+L('điểm nằm trong vùng trên bản đồ. Đã điền “Có” ở mục 3.','the point is inside the mapped area. Set to “Yes” in step 3.'),true);
             return;
           }
-          step(name,h.overlay==='fire'
+          const out=step(name,h.overlay==='fire'
             ?L('không nằm trong vùng Very High đã lập bản đồ. App chưa có bản đồ vùng High; trả lời ở mục 3 nếu bạn biết.','not in the mapped Very High zone. The app has no High zone map; answer in step 3 if you know.')
             :L('không nằm trong lớp phủ ven biển đã lập bản đồ. Thành phố xác nhận khi xét hồ sơ.','not in the mapped Coastal Overlay Zone. The City confirms at plan review.'),true);
+          // T24: "outside" on the first map is checked on the second map in the background. If they disagree, the
+          // answer is left for the person and the line asks to verify; it never turns into a "No".
+          if(h.second)Lookup.inside({...h.second,overlay:h.overlay},on||point).then(yes=>{
+            if(!yes||id!==job.id||!out.isConnected)return;
+            const warn=step(name,L('bản đồ thành phố nói không, bản đồ của County nói có · Không rõ. Cần xác minh với thành phố, hoặc trả lời ở mục 3.','the City map says no, the County map says yes · Unknown. Verify with the City, or answer in step 3.'),false);
+            out.replaceWith(warn);drawZone();update();
+          },()=>{});
         };
         const showFlood=fl=>{
           const floodName=L('Ngập lụt (FEMA)','Flood (FEMA)');

@@ -85,7 +85,10 @@ const Lookup=(()=>{
   }
   // True means the point is inside the mapped area. Anything else stays unknown, never "no".
   async function inside(hint,point){
-    return (await arcgis(hint.url,{...at(point),where:hint.where,outFields:'',returnGeometry:'false'})).length>0;
+    const ask=h=>arcgis(h.url,{...at(point),where:h.where,outFields:'',returnGeometry:'false'}).then(f=>f.length>0);
+    // T24: when the first map does not answer, the second map (if any) answers instead.
+    try{return await ask(hint);}
+    catch(e){if(!hint.second)throw e;return ask(hint.second);}
   }
   // FEMA National Flood Hazard Layer, Flood Hazard Zones. Returns the zone at the point, or null where FEMA has no map.
   async function flood(point){
