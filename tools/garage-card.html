@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#cfe0ee}canvas{display:block}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="../realism.js"></script></head><body><script>
+// Card picture for "Build a garage", drawn with the app's own 3D parts (no AI image).
+const W=960,H=720,renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(W,H);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog('#E3EBF2',80,220);
+const cam=new THREE.PerspectiveCamera(32,W/H,.1,500);
+const sun=new THREE.DirectionalLight('#FFF3E0',1.75);sun.position.set(-18,26,22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,new THREE.HemisphereLight('#F2F6FF','#B8B09F',.62));
+const MAT={windowPane:new THREE.MeshStandardMaterial({color:'#3C4A57'}),solar:new THREE.MeshStandardMaterial(),lawn:new THREE.MeshStandardMaterial({color:'#6F9A55',roughness:1})};
+Real.setup({scene,renderer,MAT,sun});
+const R=Real,M=R.M,F=R.FT;
+function build(){
+  while(scene.children.length>2)scene.remove(scene.children[2]);
+  const g=new THREE.Group();scene.add(g);
+  const lawn=new THREE.Mesh(new THREE.PlaneGeometry(80,80),MAT.lawn);lawn.rotation.x=-Math.PI/2;lawn.receiveShadow=true;R.scaleUV(lawn.geometry,MAT.lawn.userData.tile||3);g.add(lawn);
+  // Detached 2-car garage, 22 x 22 ft, 10 ft walls, gable roof.
+  const w=22*F,d=22*F,h=10*F,y0=0;
+  R.wall(g,w,h,d,M.stucco,0,h/2,0,{base:true});
+  R.roof(g,'gable',{x:0,z:0,w,d},h,3.2*F*1.6,{wall:M.stucco,overhang:1.2});
+  const door=R.garage(g,16*F,7*F,{glass:MAT.windowPane});door.position.set(0,0,d/2);
+  const win=R.windowUnit(g,1.2,1.1,{glass:MAT.windowPane});win.rotation.y=Math.PI/2;win.position.set(w/2,h*.55,-d*.15);
+  const drive=new THREE.MeshStandardMaterial({color:'#CFCCC6',roughness:.95});R.box(g,18*F,.05,24*F,drive,0,.03,d/2+12*F,{cast:false});
+  for(let i=0;i<9;i++){const s=new THREE.Mesh(M.shrubGeo,i%2?M.shrubA:M.shrubB),k=.8+(i%3)*.2;s.scale.set(k,k*.8,k);s.position.set((i<5?-1:1)*(w/2+.9),.4*k,-d/2+1+((i%5)*1.6));s.castShadow=true;g.add(s);}
+  for(let i=0;i<=10;i++)R.box(g,.15,6*F,.15,M.fence,-14+i*2.8,3*F,-d/2-3);R.box(g,28.2,6*F-.2,.06,M.fence,0,3*F,-d/2-3);
+  cam.position.set(13,6.2,19);cam.lookAt(0,1.7,1.5);
+}
+build();R.whenPhotos(()=>{R.resetLooks();build();});
+R.sky(scene,'day');
+function loop(){renderer.render(scene,cam);requestAnimationFrame(loop);}loop();
+</script></body></html>

@@ -4,12 +4,13 @@
 // "yes" is only given when nothing is left to confirm, which in practice is rare.
 // Item kinds: rule (what the law says), ask (the owner must confirm), city (only the City can confirm), stop (a reason it is not allowed).
 const Advice=(()=>{
-  const PROJECTS=['newbuild','adu','aduAttached','garage','jadu','sb9','remodel'];
+  const PROJECTS=['newbuild','adu','aduAttached','garage','garageNew','jadu','sb9','remodel'];
   const T={
     newbuild:['Xây nhà mới / cơi nới','New house / addition'],
     adu:['ADU tách rời (nhà phụ sân sau)','Detached ADU (backyard home)'],
     aduAttached:['ADU gắn liền với nhà chính','Attached ADU (joined to the house)'],
     garage:['Chuyển gara thành ADU','Garage to ADU'],
+    garageNew:['Xây gara mới','Build a garage'],
     jadu:['JADU (căn nhỏ trong nhà)','JADU (small unit inside the house)'],
     sb9:['SB 9: thêm căn hoặc tách lô','SB 9: second home or lot split'],
     remodel:['Sửa nhà bên trong','Interior remodel']
@@ -135,6 +136,42 @@ const Advice=(()=>{
       if(c.coastal)list.push(from('city',d.coastal?.existingConversion),coastalAmend(c,'aduAmendments'));
       return gate(c,list);
     },
+    // T26: a new garage, attached or detached. SDMC Ch.13 Art.1 Div.4 (9-2026), pages checked in the PDF:
+    // §131.0446(b)(d) p.66, §131.0448(b) p.68–69, §131.0449(b) (RT garages) p.72, §131.0461(a) scope p.79,
+    // (a)(12) p.87, RT §131.0461(b)(7) p.89, RM-2-4…RM-5-12 §131.0461(c) p.90. Checked by an independent review.
+    garageNew(c){
+      const d=c.data,l=c.lot?.limits||{},list=[],src=(section,page)=>({id:'sdmc-131-04',section,page});
+      const z=c.zone,rm1=['RM-1-1','RM-1-2','RM-1-3'].includes(z),rt=prefix(z)==='RT',rmc=prefix(z)==='RM'&&!rm1,encroach=['RS','RX'].includes(prefix(z))||rm1||rmc;
+      const ex=l.garageExclusion||0,sb=d.setbacks?.zones?.[z];
+      list.push(item('rule','Gara không được dùng để ở hoặc ngủ. Được có điện, gas, nước, cống cho đèn, máy giặt, máy sấy, bồn giặt, máy nước nóng và nửa phòng tắm (bồn cầu và lavabo).',
+        'A garage may not be used for living or sleeping. It may have electric, gas, water and sewer for lights, washer, dryer, laundry tub, water heater and a half bath (toilet and sink).',src('§131.0448(b)',68)));
+      list.push(item('ask','Muốn có vòi sen trong gara: chủ nhà phải ký cam kết rằng gara không dùng để ở hoặc ngủ; cam kết được ghi vào hồ sơ County Recorder và xử lý qua City Manager.',
+        'A shower in the garage needs an agreement by the owner, recorded with the County Recorder and processed through the City Manager, that the building will not be used for living or sleeping.',src('§131.0448(b)(3)',69)));
+      list.push(ex?item('rule','Khu '+z+': '+(rt?'có thể được trừ':'được trừ')+' tối đa '+ex+' ft² gara khỏi tổng sàn; phần lớn hơn tính vào tổng sàn tối đa (FAR) của lô.','Zone '+z+': up to '+ex+' sq ft of garage '+(rt?'may be':'is')+' excluded from floor area; any more counts toward the lot FAR.',src(ex===525?'§131.0446(d)':'§131.0446(b)',66))
+        :item('rule','Khu '+z+' không được trừ gara: toàn bộ diện tích gara tính vào tổng sàn tối đa (FAR) của lô, cộng với nhà đang có.','Zone '+z+' has no garage exclusion: the whole garage counts toward the lot FAR, together with the existing house.',src('§131.0446',66)));
+      if(l.maxFloor!=null)list.push(item('ask','Tổng sàn tối đa của lô là '+sf(Math.floor(l.maxFloor))+'. Nhà đang có cộng gara (phần không được trừ) phải nằm trong số này.','The lot maximum floor area is '+sf(Math.floor(l.maxFloor))+'. The existing house plus the counted garage must stay within it.',src('§131.0446',66)));
+      // RT garages, attached ones too, follow §131.0449(b) (rear 30 ft, one interior line), so the general setback line is left out there.
+      if(sb&&!rt)list.push(item('rule','Gara gắn liền với nhà theo khoảng lùi của khu: trước '+sb.frontFt+' ft, bên '+sb.sideFt+' ft, bên giáp đường '+sb.streetSideFt+' ft, sau '+sb.rearFt+' ft'+(sb.rearRule==='depth-share'?' (lùi sau có thể khác theo chiều sâu lô)':'')+'.',
+        'An attached garage keeps the zone setbacks: front '+sb.frontFt+' ft, side '+sb.sideFt+' ft, street side '+sb.streetSideFt+' ft, rear '+sb.rearFt+' ft'+(sb.rearRule==='depth-share'?' (rear may vary with lot depth)':'')+'.',sb.source));
+      if(rt){
+        // RT zones have their own garage rules.
+        list.push(item('rule','Khu RT: cần 2 chỗ đỗ xe ngoài đường (trừ khi lô nằm trong vùng ưu tiên giao thông công cộng); bắt buộc 1 gara 1 xe kín, tách rời, trừ trường hợp điều này cho phép khác. Lối vào chỗ đỗ xe phải từ hẻm giáp lô (khu chia lô mới có thể dùng lối đi riêng thay hẻm công cộng); gara phải có ít nhất 1 chỗ đỗ 9 × 20 ft vuông góc và đi thẳng từ hẻm.',
+          'RT zones: two off-street parking spaces are required (except in a transit priority area); an enclosed, detached one-car garage is required unless this section provides otherwise. Access to required parking is from an alley abutting the lot (new subdivisions may use private easements instead); the garage has at least one 9 x 20 ft space perpendicular to and directly reached from the alley.',src('§131.0449(b)(1), (3), (4)',72)));
+        list.push(item('rule','Gara ở khu RT phải nằm trong 30 ft cuối lô (trừ phần cần để có 21 ft từ mép gara tới mép hẻm bên kia), sát một ranh bên trong; gara tách rời cao không quá 12 ft. Gara gắn liền với nhà được phép theo các điều kiện riêng của (b)(9).',
+          'In RT zones the garage is within the rear 30 feet of the lot (except as needed for 21 feet from the garage to the far edge of the alley) and abuts one interior property line; a detached garage is at most 12 ft tall. A garage attached to the house is allowed under the conditions of (b)(9).',src('§131.0449(b)(5), (6), (8), (9)',72)));
+        list.push(item('rule','Gara tách rời được lấn vào khoảng lùi bên giáp đường nếu cao không quá 12 ft và nằm trong 30 ft cuối lô.','A detached garage may encroach into the street side yard if it is at most 12 ft tall and within the rear 30 feet of the lot.',src('§131.0461(b)(7)',89)));
+      }else if(encroach){
+        const area=c.lot?.lotArea,sec=rmc?'§131.0461(a)(12), (c)(4)':'§131.0461(a)(12)';
+        if(area>10000)list.push(item('rule','Lô rộng '+sf(area)+', lớn hơn 10.000 ft²: gara tách rời không được lấn vào khoảng lùi bên hoặc sau, phải theo khoảng lùi đầy đủ.','The lot is '+sf(area)+', over 10,000 sq ft: a detached garage may not encroach into the side or rear yard and keeps the full setbacks.',src('§131.0461(a)(12)(A)',87)));
+        else list.push(item('rule','Gara tách rời được xây lấn vào khoảng lùi bên hoặc sau khi đủ cả 5 điều kiện: lô không quá 10.000 ft²'+(area?' (lô này '+sf(area)+')':'')+'; phần nằm trong khoảng lùi cao không quá 15 ft; không chung tường với nhà chính (được nối bằng chi tiết trang trí không chịu lực; phần xây nối với gara cao hơn 1 tầng phải theo khoảng lùi); dài không quá 30 ft trong mỗi khoảng lùi; diện tích không quá 525 ft².'+(rmc?' Ở khu '+z+', phần lấn phải cách ranh lô ít nhất 3 ft.':''),
+          'A detached garage may encroach into the side or rear yard when all five are met: lot no larger than 10,000 sq ft'+(area?' (this lot '+sf(area)+')':'')+'; at most 15 ft tall within the setback; no common wall with the house (a non-structural design element may connect them; anything attached above one story keeps the setback); at most 30 ft long within any setback; at most 525 sq ft.'+(rmc?' In zone '+z+' the encroachment stays at least 3 ft from the property line.':''),src(sec,rmc?90:87)));
+        list.push(item('ask','Phần lấn vào khoảng lùi không được nằm trong vùng tầm nhìn bắt buộc (visibility area), vòng quay xe hoặc chỗ lùi xe bắt buộc'+(c.coastal?', và không nằm trong hành lang tầm nhìn (view corridor) của vùng ven biển do quy hoạch chỉ định':'')+'.',
+          'The encroachment may not be in a required visibility area, turning radius or vehicle back-up area'+(c.coastal?', nor in required yards within view corridors designated by land use plans in the Coastal Overlay Zone':'')+'.',src(rmc?'§131.0461(c)':'§131.0461(a)',rmc?90:79)));
+      }else list.push(item('rule','Khu '+z+' không có quy định cho gara tách rời lấn vào khoảng lùi: gara phải theo khoảng lùi đầy đủ của khu.','Zone '+z+' has no rule letting a detached garage encroach into the yards: it keeps the full setbacks.',src('§131.0461',79)));
+      list.push(from('rule',d.permits?.required));
+      list.push(...placeItems(c));
+      return gate(c,list);
+    },
     jadu(c){
       const d=c.data,j=d.jadu,list=[];
       if(prefix(c.zone)==='RM'&&c.residential)return gate(c,[from('stop',j.notInRm)]);
@@ -224,8 +261,8 @@ const Advice=(()=>{
     // SB 9: two homes of at most 800 sq ft each (FAR applies), when SB 9 is not ruled out on this lot.
     // T25: how a garage shares the floor area. SDMC §131.0446(b): RS-1-8 to RS-1-14 exclude up to 400 sq ft;
     // (d): RT excludes up to 525 sq ft; other zones count the whole garage. App garages: 1 car 240–390, 2 cars 400–530 sq ft.
-    const ex=l.garageExclusion||0,gsrc={id:'sdmc-131-04',section:ex===525?'§131.0446(d)':'§131.0446(b)',page:65};
-    const garageNote=ex?['Gara được trừ khỏi tổng sàn tối đa '+ex+' ft²; phần gara lớn hơn tính vào tổng sàn (SDMC §131.0446).','Up to '+ex+' sq ft of garage is excluded from floor area; any more counts (SDMC §131.0446).']
+    const ex=l.garageExclusion||0,gsrc={id:'sdmc-131-04',section:ex===525?'§131.0446(d)':'§131.0446(b)',page:66};
+    const garageNote=ex?['Gara '+(ex===525?'có thể được':'được')+' trừ khỏi tổng sàn tối đa '+ex+' ft²; phần gara lớn hơn tính vào tổng sàn (SDMC §131.0446).','Up to '+ex+' sq ft of garage is excluded from floor area; any more counts (SDMC §131.0446).']
       :['Khu '+c.zone+' không được trừ gara: gara nằm trong tổng sàn này, nên phần nhà ở nhỏ hơn khi có gara (SDMC §131.0446). Chọn số xe ở ô "Gara" bên dưới.','Zone '+c.zone+' has no garage exclusion: the garage is part of this floor area, so the living area is smaller with a garage (SDMC §131.0446). Pick the garage size below.'];
     const garageItem=item('rule',garageNote[0],garageNote[1],gsrc);
     for(const o of out)if(o.id==='one'||o.id==='two'){o.garageNote=garageNote;o.items.push(garageItem);}
@@ -302,7 +339,7 @@ const Advice=(()=>{
   function evaluate(lot,data,{project='newbuild'}={}){
     const c=context(lot,data);
     if(!data)return [];
-    const base=project==='remodel'?['remodel','garage','jadu','aduAttached','adu','newbuild','sb9']:['newbuild','adu','aduAttached','garage','jadu','sb9','remodel'];
+    const base=project==='remodel'?['remodel','garage','jadu','aduAttached','adu','newbuild','garageNew','sb9']:['newbuild','adu','aduAttached','garage','garageNew','jadu','sb9','remodel'];
     const order=rules[project]?[project,...base.filter(x=>x!==project)]:base;
     return order.map(id=>({id,title:{vi:T[id][0],en:T[id][1]},...rules[id](c)}));
   }

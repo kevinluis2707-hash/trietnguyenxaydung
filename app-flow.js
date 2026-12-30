@@ -10,7 +10,7 @@ const AppFlow=(()=>{
   // study: handle of the Site dialog used here. sent: the last lot this flow knows to be on the 2D sheet.
   let state=fresh(),head,foot,nav,entry=null,site=[],study=null,sent=null,lang='',lastNote='',lastNeed='';
   const path=()=>['address','advice','needs','result'];
-  const PROJECT_NAMES={newbuild:['Xây nhà mới / cơi nới','New house / addition'],adu:['ADU tách rời','Detached ADU'],aduAttached:['ADU gắn liền','Attached ADU'],garage:['Gara thành ADU','Garage to ADU'],jadu:['JADU','JADU'],sb9:['SB 9','SB 9'],remodel:['Sửa nhà bên trong','Interior remodel']};
+  const PROJECT_NAMES={newbuild:['Xây nhà mới / cơi nới','New house / addition'],adu:['ADU tách rời','Detached ADU'],aduAttached:['ADU gắn liền','Attached ADU'],garage:['Gara thành ADU','Garage to ADU'],garageNew:['Xây gara mới','Build a garage'],jadu:['JADU','JADU'],sb9:['SB 9','SB 9'],remodel:['Sửa nhà bên trong','Interior remodel']};
   const projectName=()=>state.project?L(...PROJECT_NAMES[state.project]):L('Chưa chọn','Not chosen');
   const names=()=>({project:L('Loại công trình','Project type'),advice:L('Tư vấn và chọn công trình','Advice and project'),address:L('Địa chỉ và thửa đất','Address and lot'),
     needs:L('Nhu cầu','Your needs'),result:L('Tổng hợp','Summary')});
@@ -110,6 +110,11 @@ const AppFlow=(()=>{
         for(const [v,t] of options)n.add(new Option(t,v));
         n.value=state[key];n.onchange=()=>{state[key]=n.value;};
       };
+      // T26: a new garage only asks how many cars.
+      if(state.project==='garageNew'){
+        if(state.garage==='0')state.garage='2';
+        select('garage',L('Gara','Garage'),[['2',L('Gara 2 xe (22 × 22 ft)','2-car garage (22 × 22 ft)')],['1',L('Gara 1 xe (12 × 22 ft)','1-car garage (12 × 22 ft)')]]);
+      }else{
       number('area',remodel?L('Diện tích cần cải tạo (ft²)','Area to remodel (ft²)'):L('Diện tích muốn xây (ft²)','Floor area wanted (ft²)'),50,20000,'any');
       select('stories',L('Số tầng','Stories'),[['',L('Chưa rõ','Not sure')],['1','1'],['2','2'],['3',L('3 trở lên','3 or more')]]);
       number('beds',L('Phòng ngủ','Bedrooms'),0,20,1);
@@ -117,6 +122,7 @@ const AppFlow=(()=>{
       // T25: garage choice. Default 2 cars, as the client asked; "none" gives the house more floor area.
       if(!remodel)select('garage',L('Gara','Garage'),[['2',L('Gara 2 xe','2-car garage')],['1',L('Gara 1 xe','1-car garage')],['0',L('Không gara (nhà rộng hơn)','No garage (bigger house)')]]);
       select('budget',L('Ngân sách dự kiến','Planned budget'),budgets());
+      }
       const error=el(head,'p','','warn');error.id='flow-error';error.setAttribute('role','alert');
       const submit=()=>{
         const bad=fields.filter(n=>{const no=!n.checkValidity();n.setAttribute('aria-invalid',String(no));return no;});
@@ -339,6 +345,7 @@ const AppFlow=(()=>{
   let drawn={};
   function draw(){
     if(state.project==='remodel'||typeof LayoutEngine==='undefined')return null;
+    if(state.project==='garageNew')return garagePlan();
     const lot=target(),sum=lot?null:Studio.lotSummary(),kind=service(),zip=lot?lot.zip??cadState.zip:cadState.zip;
     // Without setbacks there is no telling where a house may stand on a real lot, so none is drawn.
     if(lot&&!lot.poly)return {ok:false,code:'no-setbacks'};
@@ -365,14 +372,35 @@ const AppFlow=(()=>{
     }
     return {...drawn,zip,budget:max,afford,limits,setbacks:!!(lot||sum.buildPoly),cost:null};
   }
+  // T26: a garage on its own: one room, at the back of the buildable area (inside the setbacks, the safe place).
+  // A detached garage may also go in the side or rear yard under SDMC §131.0461(a)(12); the card lists those conditions.
+  function garagePlan(){
+    const lot=target(),sum=lot?null:Studio.lotSummary();
+    if(lot&&!lot.poly)return {ok:false,code:'no-setbacks'};
+    const build=lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits={...(lot?.limits||{})};
+    if(!(build?.length>2))return {ok:false,code:'no-area'};
+    const cars=state.garage==='1'?1:2,w=cars===2?22:12,d=22,xs=build.map(p=>p.x),ys=build.map(p=>p.y);
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+    let at=null;
+    for(let y=Math.ceil(t);y+d<=b&&!at;y++)for(let k=0;k<=r-l&&!at;k++)for(const x of [Math.round((l+r-w)/2)-k,Math.round((l+r-w)/2)+k])if(x>=l&&x+w<=r&&Parcel.fitsOutline(build,{x,y,w,d})){at={x,y};break;}
+    if(!at)return {ok:false,code:'narrow',width:Math.floor(r-l),depth:Math.floor(b-t)};
+    const name=cars===2?'Gara 2 xe':'Gara';
+    const plan={service:'newbuild',stories:1,roof:'gable',rooms:[{id:1,type:'garage',name,x:at.x,y:at.y,w,d}],
+      layout:{version:1,upper:[],links:{1:[{a:1,b:'out',kind:'garage',side:'bottom'}]},needs:{area:w*d,stories:1,beds:0,baths:0}}};
+    const a=w*d;
+    return {ok:true,plan,notes:[],assumed:[],needs:{area:a,stories:1,beds:0,baths:0},limits,setbacks:true,zip:lot?.zip,cost:null,
+      summary:{floors:[{level:1,living:0,garage:a,gross:a}],living:0,garage:a,gross:a,footprint:a,beds:0,baths:0}};
+  }
   // T10: the drawn design checked against the lot's legal limits, so the person sees it stays inside them.
   function lawCheck(d,note){
     const s=d.summary,l=d.limits||{},sf=n=>Math.round(n).toLocaleString('en-US')+' ft²',rows=[];
     const ex=Math.min(s.garage||0,l.garageExclusion||0),counted=s.living+(s.garage||0)-ex;
-    if(l.maxFloor!=null)rows.push([counted<=l.maxFloor+0.5,L('Tổng sàn tính FAR ','Floor area for FAR ')+sf(counted)+L(' / tối đa ',' / max ')+sf(Math.floor(l.maxFloor))+(ex?L(' (đã trừ '+sf(ex)+' gara)',' ('+sf(ex)+' garage excluded)'):'')]);
+    // T26: a garage alone cannot be checked against the cap without the existing house, so the row only states the sum to check.
+    if(state.project==='garageNew'&&l.maxFloor!=null)rows.push([null,L('Gara tính vào tổng sàn: '+sf(counted)+(ex?' (đã trừ '+sf(ex)+')':'')+'. Cộng với nhà đang có phải không quá '+sf(Math.floor(l.maxFloor)),'Garage counted toward floor area: '+sf(counted)+(ex?' ('+sf(ex)+' excluded)':'')+'. With the existing house it must stay within '+sf(Math.floor(l.maxFloor)))]);
+    else if(l.maxFloor!=null)rows.push([counted<=l.maxFloor+0.5,L('Tổng sàn tính FAR ','Floor area for FAR ')+sf(counted)+L(' / tối đa ',' / max ')+sf(Math.floor(l.maxFloor))+(ex?L(' (đã trừ '+sf(ex)+' gara)',' ('+sf(ex)+' garage excluded)'):'')]);
     const foot=s.floors?.[0]?(s.floors[0].living+(s.garage||0)):null;
     if(foot!=null&&l.maxFootprint!=null)rows.push([foot<=l.maxFootprint+0.5,L('Chiếm đất ','Footprint ')+sf(foot)+L(' / vùng đặt nhà ',' / buildable ')+sf(l.maxFootprint)]);
-    if(d.setbacks)rows.push([true,L('Nhà nằm trong vùng sau khoảng lùi','The house sits inside the setbacks')]);
+    if(d.setbacks)rows.push([true,state.project==='garageNew'?L('Gara nằm trong vùng sau khoảng lùi','The garage sits inside the setbacks'):L('Nhà nằm trong vùng sau khoảng lùi','The house sits inside the setbacks')]);
     if(l.maxHeight)rows.push([null,L('Chiều cao tối đa '+l.maxHeight+' ft: kiểm khi chọn chiều cao ở bước 1','Maximum height '+l.maxHeight+' ft: check it when you set the height in step 1')]);
     if(!rows.length)return;
     const box=note(L('Đối chiếu bản thiết kế với luật của lô:','Design checked against the lot rules:'));box.id='flow-law-check';box.style.fontWeight='600';
@@ -383,6 +411,8 @@ const AppFlow=(()=>{
   }
   function drawnNote(d){
     const s=d.summary,n=d.plan.stories;
+    // T26: a garage alone is described by its size, not by floors and bedrooms.
+    if(state.project==='garageNew'){const g=d.plan.rooms[0];return [g.name,g.w+' × '+g.d+' ft',area(s.garage)].join(' · ');}
     const added=d.addedBeds?[L('đã thêm '+d.addedBeds+' phòng ngủ cho vừa diện tích','added '+d.addedBeds+' bedroom'+(d.addedBeds>1?'s':'')+' to fit the area')]:[];
     return [...added,n+L(' tầng',n===1?' floor':' floors'),area(s.living)+(n>1?' ('+s.floors.map(f=>L('tầng ','floor ')+f.level+': '+area(f.living)).join(', ')+')':''),s.beds+L(' phòng ngủ',' bed'),s.baths+L(' phòng tắm',' bath'),
       s.garage?L('gara ','garage ')+area(s.garage):L('không có gara','no garage')].join(' · ');

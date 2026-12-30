@@ -5625,6 +5625,7 @@
         ['type-adu-detached', 'ADU tách rời', 'Detached ADU', 'Căn nhà nhỏ riêng trong sân sau', 'A small separate home in the backyard'],
         ['type-adu-attached', 'ADU gắn liền', 'Attached ADU', 'Căn phụ nối vào nhà chính, cửa riêng', 'A unit joined to the house, own entry'],
         ['type-garage-adu', 'Garage thành ADU', 'Garage conversion', 'Biến garage thành chỗ ở', 'Turn a garage into a living unit'],
+        ['type-garage-new', 'Xây gara mới', 'Build a garage', 'Gara gắn liền hoặc tách rời, chỗ đỗ xe', 'Attached or detached, for parking'],
         ['type-jadu', 'JADU', 'JADU', 'Căn nhỏ bên trong nhà, có cửa riêng', 'A small unit inside the house with its own door'],
         ['type-one-story', 'Nhà 1 tầng', 'One-story home', 'Xây mới trên lô đất', 'A new home on the lot'],
         ['type-two-story', 'Nhà 2 tầng', 'Two-story home', 'Xây mới trên lô đất', 'A new home on the lot'],
@@ -5653,10 +5654,10 @@
       root.innerHTML = `<div class="g-wrap"><div class="g-hero"><div><h1 id="gallery-title">${esc(L('Ý tưởng cho ngôi nhà của bạn', 'Ideas for your home'))}</h1>` +
         `<p>${esc(L('Xem các kiểu nhà, rồi nhập địa chỉ để biết lô đất của bạn được xây gì theo luật San Diego. Miễn phí.', 'Browse home ideas, then enter your address to see what the San Diego rules allow on your lot. Free.'))}</p></div>` +
         `<button type="button" class="g-cta" id="gallery-start">${esc(L('Kiểm tra lô đất của tôi →', 'Check my lot →'))}</button></div>${sections}` +
-        `<p class="g-foot">${esc(L('Ảnh do AI tạo để minh họa, không phải công trình có thật.', 'Pictures are AI-generated illustrations, not real projects.'))}</p></div>`;
+        `<p class="g-foot">${esc(L('Ảnh do AI tạo để minh họa, không phải công trình có thật. Ảnh gara mới dựng bằng mô hình 3D của app.', 'Pictures are AI-generated illustrations, not real projects. The new-garage picture is drawn with the app 3D model.'))}</p></div>`;
     }
     // T7: a card opens the steps with its project preset (rooms and styles start a remodel or a new house).
-    const CARD_PROJECT = { 'type-adu-detached': ['adu'], 'type-adu-attached': ['aduAttached'], 'type-garage-adu': ['garage'], 'type-jadu': ['jadu'], 'type-one-story': ['newbuild', 1],
+    const CARD_PROJECT = { 'type-adu-detached': ['adu'], 'type-adu-attached': ['aduAttached'], 'type-garage-adu': ['garage'], 'type-garage-new': ['garageNew'], 'type-jadu': ['jadu'], 'type-one-story': ['newbuild', 1],
       'type-two-story': ['newbuild', 2], 'type-addition': ['newbuild'], 'type-sb9': ['sb9'] };
     document.getElementById('house-gallery')?.addEventListener('click', e => {
       if (typeof AppFlow === 'undefined') return;
