@@ -222,6 +222,13 @@ const Advice=(()=>{
           :item('ask','Sân sau phải còn đủ chỗ cho ADU. ADU cao đến '+a.setbacks.lowHeightFt+' ft không bắt buộc lùi khỏi ranh bên và sau (cơ quan phòng cháy có thể yêu cầu lùi thêm).','The backyard must have room for the ADU. An ADU up to '+a.setbacks.lowHeightFt+' ft tall needs no side or rear setback (the Fire Code Official may require one).',a.setbacks.low.source),
         from('rule',d.aduUnits.rentalMinDays)].filter(Boolean)});
     // SB 9: two homes of at most 800 sq ft each (FAR applies), when SB 9 is not ruled out on this lot.
+    // T25: how a garage shares the floor area. SDMC §131.0446(b): RS-1-8 to RS-1-14 exclude up to 400 sq ft;
+    // (d): RT excludes up to 525 sq ft; other zones count the whole garage. App garages: 1 car 240–390, 2 cars 400–530 sq ft.
+    const ex=l.garageExclusion||0,gsrc={id:'sdmc-131-04',section:ex===525?'§131.0446(d)':'§131.0446(b)',page:65};
+    const garageNote=ex?['Gara được trừ khỏi tổng sàn tối đa '+ex+' ft²; phần gara lớn hơn tính vào tổng sàn (SDMC §131.0446).','Up to '+ex+' sq ft of garage is excluded from floor area; any more counts (SDMC §131.0446).']
+      :['Khu '+c.zone+' không được trừ gara: gara nằm trong tổng sàn này, nên phần nhà ở nhỏ hơn khi có gara (SDMC §131.0446). Chọn số xe ở ô "Gara" bên dưới.','Zone '+c.zone+' has no garage exclusion: the garage is part of this floor area, so the living area is smaller with a garage (SDMC §131.0446). Pick the garage size below.'];
+    const garageItem=item('rule',garageNote[0],garageNote[1],gsrc);
+    for(const o of out)if(o.id==='one'||o.id==='two'){o.garageNote=garageNote;o.items.push(garageItem);}
     const sb=rules.sb9(c);
     if(sb.verdict!=='no'){
       const g=d.sb9.twoUnits.guaranteedUnitSqFt;

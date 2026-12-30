@@ -504,7 +504,11 @@ const LayoutEngine=(()=>{
   }
 
   function search(n,ctx,garage){
-    const {seat,limits}=ctx,two=n.stories===2,T=n.area,half=n.baths%1?1:0,baths=Math.floor(n.baths);
+    const {seat,limits}=ctx,two=n.stories===2,half=n.baths%1?1:0,baths=Math.floor(n.baths);
+    // T25: "fill" = the person picked the largest house the law allows. The garage then takes its share of the
+    // floor area (only the part the zone does not exclude), so the living area is what is left, not the whole cap.
+    const fill=n.fill&&limits.maxFloor!=null;
+    const target=(A,g)=>fill?Math.min(n.area,limits.maxFloor+Math.min(A*g,limits.garageExclusion||0)-A*g):n.area;
     const down=two&&baths>1&&!half?1:0;
     let best=null;
     const keep=c=>{if((!best||c.cost<best.cost)&&!check(compose(n,c)).length)best=c;};
@@ -515,10 +519,13 @@ const LayoutEngine=(()=>{
       for(const A of cars[0])for(let B=11;B<=20;B++){
         const W=A+HALL+B;if(W>seat.w)break;
         for(const g of cars[1])for(let D=Math.max(20,g);D<=Math.min(100,seat.d);D++){
+          const T=target(A,g);if(!(T>0))continue;
           const D2=two?Math.round((T+A*g)/W-D):0;
           if(two&&(D2>D||D2<Math.max(18,D*.55)))continue;
-          const got=W*(D+D2)-A*g,miss=Math.abs(got-T)/T;
-          if(miss>.02)continue;
+          const got=W*(D+D2)-A*g;
+          // In fill mode the house may come out smaller than the target (the lot or garage can limit it), never larger.
+          const miss=fill?(got>T+.5?1:(T-got)/T):Math.abs(got-T)/T;
+          if(miss>(fill?.2:.02))continue;
           if(limits.maxFootprint!=null&&W*D>limits.maxFootprint||limits.maxFloor!=null&&W*(D+D2)-Math.min(A*g,limits.garageExclusion||0)>limits.maxFloor)continue;
           const at=seat(W,D);if(!at)continue;
           const base=miss*40+Math.abs(Math.log(D/W))*.15+(two?(D-D2)/D*.5:0);
@@ -607,7 +614,7 @@ const LayoutEngine=(()=>{
   // Returns {ok:true,plan,summary,assumed,notes} or {ok:false,code,...numbers}. Codes are explained by the page.
   function design(needs,{build:space,limits={},service='newbuild',afford=null}={}){
     memo=new Map();upMemo.clear();
-    const n={...complete(needs,afford,limits),service},fail=(code,more={})=>({ok:false,code,needs:n,...more});
+    const n={...complete(needs,afford,limits),service,fill:!!needs.fill,garage:needs.garage===''||needs.garage==null?null:Number(needs.garage)},fail=(code,more={})=>({ok:false,code,needs:n,...more});
     if(!(space?.length>2))return fail('no-area');
     if(n.beds>LIMIT.beds||n.baths>LIMIT.baths)return fail('program',LIMIT);
     if(limits.adu){
@@ -616,7 +623,8 @@ const LayoutEngine=(()=>{
     }
     // Rounded like everywhere else on the page. The search itself still keeps to the exact limit.
     if(limits.maxFloor!=null&&n.area>Math.round(limits.maxFloor))return fail('floor-limit',{max:Math.round(limits.maxFloor)});
-    const ctx={seat:seatFor(space),limits},garages=service==='adu'?[0]:[2,1,0];
+    // T25: the garage the person chose comes first; smaller ones only if it does not fit.
+    const want=service==='adu'?0:n.garage??2,ctx={seat:seatFor(space),limits},garages=[2,1,0].filter(g=>g<=want);
     const attempt=m=>{for(const g of garages){const b=search(m,ctx,g);if(b)return {b,g};}const b=compact(m,ctx);return b&&{b,g:0};};
     const hit=attempt(n);
     if(!hit)return explain(n,ctx,attempt,fail);
@@ -625,7 +633,7 @@ const LayoutEngine=(()=>{
     if(problems.length)return fail('internal',{problems});
     const rooms=fs.flatMap(f=>f.rooms),sum=k=>fs.reduce((t,f)=>t+f.areas[k],0),low=fs[0].rooms.filter(r=>r.type==='bedroom').length;
     const notes=[];
-    if(service!=='adu'&&hit.g<2)notes.push(hit.g?'garage-one':'garage-none');
+    if(service!=='adu'&&hit.g<want)notes.push(hit.g?'garage-one':'garage-none');
     if(n.stories>1&&low)notes.push('bed-down');
     if(n.stories>1&&!fs[0].rooms.some(r=>r.type==='bath'))notes.push('no-bath-down');
     return {ok:true,plan,assumed:n.assumed,needs:n,notes,summary:{floors:fs.map(f=>({level:f.level,...f.areas})),living:sum('living'),garage:sum('garage'),gross:sum('gross'),

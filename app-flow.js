@@ -6,7 +6,7 @@
 const AppFlow=(()=>{
   const {el,button}=Studio,$=id=>document.getElementById(id);
   // T7 order: address and lot -> advice and project choice -> needs -> summary. The project can be preset from a gallery card.
-  const fresh=()=>({step:'address',project:'',rules:'yes',area:'',stories:'',beds:'',baths:'',budget:0,lot:null,option:'',rooms:{}});
+  const fresh=()=>({step:'address',project:'',rules:'yes',area:'',stories:'',beds:'',baths:'',garage:'2',budget:0,lot:null,option:'',optionFloor:'',rooms:{}});
   // study: handle of the Site dialog used here. sent: the last lot this flow knows to be on the 2D sheet.
   let state=fresh(),head,foot,nav,entry=null,site=[],study=null,sent=null,lang='',lastNote='',lastNeed='';
   const path=()=>['address','advice','needs','result'];
@@ -114,6 +114,8 @@ const AppFlow=(()=>{
       select('stories',L('Số tầng','Stories'),[['',L('Chưa rõ','Not sure')],['1','1'],['2','2'],['3',L('3 trở lên','3 or more')]]);
       number('beds',L('Phòng ngủ','Bedrooms'),0,20,1);
       number('baths',L('Phòng tắm','Bathrooms'),0,20,.5);
+      // T25: garage choice. Default 2 cars, as the client asked; "none" gives the house more floor area.
+      if(!remodel)select('garage',L('Gara','Garage'),[['2',L('Gara 2 xe','2-car garage')],['1',L('Gara 1 xe','1-car garage')],['0',L('Không gara (nhà rộng hơn)','No garage (bigger house)')]]);
       select('budget',L('Ngân sách dự kiến','Planned budget'),budgets());
       const error=el(head,'p','','warn');error.id='flow-error';error.setAttribute('role','alert');
       const submit=()=>{
@@ -214,10 +216,12 @@ const AppFlow=(()=>{
       el(card,'b',L(...o.title));
       const big=el(card,'p',(o.units?o.units+L(' căn · ',' homes · '):'')+L('Tổng sàn đến ','Up to ')+sf(o.floor)+(o.adu?' + ADU '+sf(o.adu):''));big.style.cssText='font-size:16px;font-weight:700;margin:4px 0';
       if(o.footprint)el(card,'small',L('Chiếm đất khoảng ','Footprint about ')+sf(o.footprint)+' · '+o.stories+L(' tầng',' stor'+(o.stories>1?'ies':'y'))).style.display='block';
+      // T25: say how the garage shares this floor area (SDMC §131.0446(b) and (d)).
+      if(o.garageNote)el(card,'small',L(...o.garageNote)).style.cssText='display:block;margin-top:2px;color:#475569';
       const det=el(card,'details');el(det,'summary',L('Căn cứ luật','Why')).style.cssText='cursor:pointer;font-size:12.5px;margin-top:4px';
       const ul=el(det,'ul');ul.style.cssText='padding-left:16px;font-size:12.5px;display:grid;gap:4px';
       for(const it of o.items){const li=el(ul,'li',L(it.vi,it.en));const s=it.source&&data.sources.sources[it.source.id];if(s){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' ('+(it.source.id.startsWith('sdmc')?'SDMC ':'')+(it.source.section||'')+(it.source.page?L(', tr. ',', p. ')+it.source.page:'')+')';li.append(a);}}
-      const pick=button(card,on?L('✓ Đã chọn','✓ Chosen'):L('Chọn phương án này','Use this option'),()=>{state.option=o.id;state.area=String(o.floor);state.stories=String(o.stories);render();},on?'primary':'');
+      const pick=button(card,on?L('✓ Đã chọn','✓ Chosen'):L('Chọn phương án này','Use this option'),()=>{state.option=o.id;state.area=String(o.floor);state.optionFloor=String(o.floor);state.stories=String(o.stories);render();},on?'primary':'');
       pick.id='flow-option-'+o.id;pick.style.cssText='margin-top:8px;width:100%';
     }
     el(box,'small',L('Số tối đa theo luật, tính từ lô của bạn. Diện tích sàn tính theo cách đo của luật (gồm tường). Bạn có thể nhập số nhỏ hơn.','Legal maximums from your lot. Floor area is measured as the code defines it (walls included). You can enter less.')).style.cssText='display:block;opacity:.75';
@@ -276,6 +280,7 @@ const AppFlow=(()=>{
       [state.project==='remodel'?L('Diện tích cần cải tạo','Area to remodel'):L('Diện tích muốn xây','Floor area wanted'),area?area.toLocaleString('en-US')+' ft²':none],
       [L('Số tầng','Stories'),state.stories==='3'?L('3 trở lên','3 or more'):state.stories||none],
       [L('Phòng ngủ','Bedrooms'),state.beds||none],[L('Phòng tắm','Bathrooms'),state.baths||none],
+      ...(state.project==='remodel'?[]:[[L('Gara','Garage'),{2:L('2 xe','2 cars'),1:L('1 xe','1 car'),0:L('Không','None')}[state.garage??'2']]]),
       [L('Ngân sách dự kiến','Planned budget'),Number(state.budget)?budgets()[state.budget][1]:none]
     ];
   }
@@ -343,7 +348,9 @@ const AppFlow=(()=>{
     // When FAR is only known with the steep-hillside condition, the conditional floor area still caps the design.
     const limits={...(lot?.limits||{})};
     if(lot&&limits.maxFloor==null&&typeof Advice!=='undefined'){const o=Advice.options(lot,HousingData['0666000']);if(o.floor)limits.maxFloor=o.floor;}
-    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
+    // T25: a picked "largest house" option keeps its garage: the garage's counted area comes out of the living area.
+    const fill=!!state.option&&state.optionFloor!==''&&state.area===state.optionFloor;
+    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths,garage:state.garage??'2',fill},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
     const key=JSON.stringify([needs,site]);
     if(drawn.key!==key){
       let r=LayoutEngine.design(needs,site);
