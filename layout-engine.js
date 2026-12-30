@@ -172,7 +172,7 @@ const LayoutEngine=(()=>{
         else{
           const kind=item.split(':')[0],wide=item==='dining'&&hallEnd<D;
           const name=kind==='primary'?'Phòng ngủ chính':kind==='bed'?(count.bed++,count.bed===1&&!count.primary?'Phòng ngủ':'Phòng ngủ '+(count.bed+(count.primary?1:0))):
-            kind==='garage'?(w>=20?'Gara 2 xe':'Gara'):kind==='loft'||kind==='study'?SPARE[spare++%3]:undefined;
+            kind==='garage'?(w>=30?'Gara 3 xe':w>=20?'Gara 2 xe':'Gara'):kind==='loft'||kind==='study'?SPARE[spare++%3]:undefined;
           col.push({main:add(kind,wide?A:x0,v,wide?w+HALL:w,len,name)});
         }
         v+=len;
@@ -243,6 +243,8 @@ const LayoutEngine=(()=>{
     const v=side==='left'||side==='right',line=side==='left'?a.x:side==='right'?a.x+a.w:side==='top'?a.y:a.y+a.d,out=side==='left'||side==='top'?-.5:.5;
     const [from,to]=clear(v?'v':'h',v?a.y:a.x,v?a.y+a.d:a.x+a.w,[line,line+out],built.filter(r=>r!==a)),len=to-from,c=(from+to)/2;
     if(len<(kind==='garage'?11:DOOR))return null;
+    // T27: a 3-car garage (wall 30 ft or more) gets a 16 ft and a 9 ft door, as is usual for three cars.
+    if(kind==='garage'&&len>=30){const p=from+1.5+8,q=to-1.5-4.5;return [{axis:v?'v':'h',x:v?line:p,y:v?p:line,w:16,kind,rooms:[a.id,'out']},{axis:v?'v':'h',x:v?line:q,y:v?q:line,w:9,kind,rooms:[a.id,'out']}];}
     return {axis:v?'v':'h',x:v?line:c,y:v?c:line,w:kind==='garage'?Math.min(16,len-3):DOOR,kind,rooms:[a.id,'out']};
   }
   // Doors for the rooms as they stand now. Planned doors stay while their wall is there. A room left without a way in gets a
@@ -251,9 +253,9 @@ const LayoutEngine=(()=>{
     const built=rooms.filter(P.isBuilding),by=id=>built.find(r=>r.id===id),inner=[],outer=[];
     for(const l of links||[]){
       const a=by(l.a),b=by(l.b),d=!a?null:l.b==='out'?(l.kind==='entry'?null:outside(a,l.side,l.kind,built)):b&&between(a,b,l.kind,built);
-      if(d)(l.b==='out'?outer:inner).push(d);
+      if(d)(l.b==='out'?outer:inner).push(...[d].flat());
     }
-    for(const g of built)if(g.type==='garage'&&!outer.some(d=>d.kind==='garage'&&d.rooms[0]===g.id))for(const side of SIDES){const d=outside(g,side,'garage',built);if(d){outer.push(d);break;}}
+    for(const g of built)if(g.type==='garage'&&!outer.some(d=>d.kind==='garage'&&d.rooms[0]===g.id))for(const side of SIDES){const d=outside(g,side,'garage',built);if(d){outer.push(...[d].flat());break;}}
     const walk=root=>{
       const doors=[...inner],seen=new Set([root.id]);
       const follow=()=>{for(let grown=true;grown;){grown=false;for(const {rooms:[i,j]} of doors)for(const [p,q] of [[i,j],[j,i]])if(seen.has(p)&&!seen.has(q)&&leads(by(p),by(q),level)){seen.add(q);grown=true;}}};
@@ -448,7 +450,7 @@ const LayoutEngine=(()=>{
       closet:()=>stand(q.wash?'washer':'shelf',corner),
       garage:()=>{
         const o=q.doors.find(o=>o.kind==='garage');if(!o)return;
-        const face=o.axis==='h'?(o.y<q.d/2?'s':'n'):o.x<q.w/2?'e':'w',len=wall(face),want=len>=35?2:1,[w,d]=SETS.car[0];
+        const face=o.axis==='h'?(o.y<q.d/2?'s':'n'):o.x<q.w/2?'e':'w',len=wall(face),want=len>=58?3:len>=35?2:1,[w,d]=SETS.car[0];
         const park=dir=>{
           items.length=0;
           for(let k=0;k<want;k++){
@@ -512,7 +514,7 @@ const LayoutEngine=(()=>{
     const down=two&&baths>1&&!half?1:0;
     let best=null;
     const keep=c=>{if((!best||c.cost<best.cost)&&!check(compose(n,c)).length)best=c;};
-    const cars={2:[[20,22],[20,21,22,23,24]],1:[[12,13,14,16],[20,21,22,24]],0:[[11,12,13,14,16,18,20],[0]]}[garage];
+    const cars={3:[[30,31,32],[20,21,22,24]],2:[[20,22],[20,21,22,23,24]],1:[[12,13,14,16],[20,21,22,24]],0:[[11,12,13,14,16,18,20],[0]]}[garage];
     // On floor 2 all bedrooms first; one or two go downstairs only when they do not all fit above.
     for(const low of two?[0,1,2]:[0]){
       if(best||low&&low>=n.beds)break;
@@ -624,7 +626,7 @@ const LayoutEngine=(()=>{
     // Rounded like everywhere else on the page. The search itself still keeps to the exact limit.
     if(limits.maxFloor!=null&&n.area>Math.round(limits.maxFloor))return fail('floor-limit',{max:Math.round(limits.maxFloor)});
     // T25: the garage the person chose comes first; smaller ones only if it does not fit.
-    const want=service==='adu'?0:n.garage??2,ctx={seat:seatFor(space),limits},garages=[2,1,0].filter(g=>g<=want);
+    const want=service==='adu'?0:n.garage??2,ctx={seat:seatFor(space),limits},garages=[3,2,1,0].filter(g=>g<=want);
     const attempt=m=>{for(const g of garages){const b=search(m,ctx,g);if(b)return {b,g};}const b=compact(m,ctx);return b&&{b,g:0};};
     const hit=attempt(n);
     if(!hit)return explain(n,ctx,attempt,fail);
@@ -633,7 +635,7 @@ const LayoutEngine=(()=>{
     if(problems.length)return fail('internal',{problems});
     const rooms=fs.flatMap(f=>f.rooms),sum=k=>fs.reduce((t,f)=>t+f.areas[k],0),low=fs[0].rooms.filter(r=>r.type==='bedroom').length;
     const notes=[];
-    if(service!=='adu'&&hit.g<want)notes.push(hit.g?'garage-one':'garage-none');
+    if(service!=='adu'&&hit.g<want)notes.push(hit.g===2?'garage-two':hit.g?'garage-one':'garage-none');
     if(n.stories>1&&low)notes.push('bed-down');
     if(n.stories>1&&!fs[0].rooms.some(r=>r.type==='bath'))notes.push('no-bath-down');
     return {ok:true,plan,assumed:n.assumed,needs:n,notes,summary:{floors:fs.map(f=>({level:f.level,...f.areas})),living:sum('living'),garage:sum('garage'),gross:sum('gross'),

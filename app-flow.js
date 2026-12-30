@@ -113,14 +113,14 @@ const AppFlow=(()=>{
       // T26: a new garage only asks how many cars.
       if(state.project==='garageNew'){
         if(state.garage==='0')state.garage='2';
-        select('garage',L('Gara','Garage'),[['2',L('Gara 2 xe (22 × 22 ft)','2-car garage (22 × 22 ft)')],['1',L('Gara 1 xe (12 × 22 ft)','1-car garage (12 × 22 ft)')]]);
+        select('garage',L('Gara','Garage'),[['1',L('Gara 1 xe (12 × 22 ft)','1-car garage (12 × 22 ft)')],['2',L('Gara 2 xe (22 × 22 ft)','2-car garage (22 × 22 ft)')],['3',L('Gara 3 xe (32 × 22 ft)','3-car garage (32 × 22 ft)')]]);
       }else{
       number('area',remodel?L('Diện tích cần cải tạo (ft²)','Area to remodel (ft²)'):L('Diện tích muốn xây (ft²)','Floor area wanted (ft²)'),50,20000,'any');
       select('stories',L('Số tầng','Stories'),[['',L('Chưa rõ','Not sure')],['1','1'],['2','2'],['3',L('3 trở lên','3 or more')]]);
       number('beds',L('Phòng ngủ','Bedrooms'),0,20,1);
       number('baths',L('Phòng tắm','Bathrooms'),0,20,.5);
       // T25: garage choice. Default 2 cars, as the client asked; "none" gives the house more floor area.
-      if(!remodel)select('garage',L('Gara','Garage'),[['2',L('Gara 2 xe','2-car garage')],['1',L('Gara 1 xe','1-car garage')],['0',L('Không gara (nhà rộng hơn)','No garage (bigger house)')]]);
+      if(!remodel)select('garage',L('Gara','Garage'),[['1',L('Gara 1 xe','1-car garage')],['2',L('Gara 2 xe','2-car garage')],['3',L('Gara 3 xe','3-car garage')],['0',L('Không gara (nhà rộng hơn)','No garage (bigger house)')]]);
       select('budget',L('Ngân sách dự kiến','Planned budget'),budgets());
       }
       const error=el(head,'p','','warn');error.id='flow-error';error.setAttribute('role','alert');
@@ -286,7 +286,7 @@ const AppFlow=(()=>{
       [state.project==='remodel'?L('Diện tích cần cải tạo','Area to remodel'):L('Diện tích muốn xây','Floor area wanted'),area?area.toLocaleString('en-US')+' ft²':none],
       [L('Số tầng','Stories'),state.stories==='3'?L('3 trở lên','3 or more'):state.stories||none],
       [L('Phòng ngủ','Bedrooms'),state.beds||none],[L('Phòng tắm','Bathrooms'),state.baths||none],
-      ...(state.project==='remodel'?[]:[[L('Gara','Garage'),{2:L('2 xe','2 cars'),1:L('1 xe','1 car'),0:L('Không','None')}[state.garage??'2']]]),
+      ...(state.project==='remodel'?[]:[[L('Gara','Garage'),{3:L('3 xe','3 cars'),2:L('2 xe','2 cars'),1:L('1 xe','1 car'),0:L('Không','None')}[state.garage??'2']]]),
       [L('Ngân sách dự kiến','Planned budget'),Number(state.budget)?budgets()[state.budget][1]:none]
     ];
   }
@@ -379,12 +379,12 @@ const AppFlow=(()=>{
     if(lot&&!lot.poly)return {ok:false,code:'no-setbacks'};
     const build=lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits={...(lot?.limits||{})};
     if(!(build?.length>2))return {ok:false,code:'no-area'};
-    const cars=state.garage==='1'?1:2,w=cars===2?22:12,d=22,xs=build.map(p=>p.x),ys=build.map(p=>p.y);
+    const cars=state.garage==='1'?1:state.garage==='3'?3:2,w=cars===3?32:cars===2?22:12,d=22,xs=build.map(p=>p.x),ys=build.map(p=>p.y);
     const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
     let at=null;
     for(let y=Math.ceil(t);y+d<=b&&!at;y++)for(let k=0;k<=r-l&&!at;k++)for(const x of [Math.round((l+r-w)/2)-k,Math.round((l+r-w)/2)+k])if(x>=l&&x+w<=r&&Parcel.fitsOutline(build,{x,y,w,d})){at={x,y};break;}
     if(!at)return {ok:false,code:'narrow',width:Math.floor(r-l),depth:Math.floor(b-t)};
-    const name=cars===2?'Gara 2 xe':'Gara';
+    const name=cars===3?'Gara 3 xe':cars===2?'Gara 2 xe':'Gara';
     const plan={service:'newbuild',stories:1,roof:'gable',rooms:[{id:1,type:'garage',name,x:at.x,y:at.y,w,d}],
       layout:{version:1,upper:[],links:{1:[{a:1,b:'out',kind:'garage',side:'bottom'}]},needs:{area:w*d,stories:1,beds:0,baths:0}}};
     const a=w*d;
@@ -468,6 +468,7 @@ const AppFlow=(()=>{
       add('design',L('Thiết kế theo nhu cầu của bạn','Design from my needs'),drawnNote(d),()=>template({key:'design',plan:d.plan}));
       const names={area:L('diện tích','area'),stories:L('số tầng','floors'),beds:L('phòng ngủ','bedrooms'),baths:L('phòng tắm','bathrooms')},say=[];
       if(d.assumed.length)say.push(L('App tự chọn vì bạn để trống: ','Chosen by the app because it was left blank: ')+d.assumed.map(k=>names[k]).join(', ')+'.');
+      if(d.notes.includes('garage-two'))say.push(L('Chỉ đủ chỗ cho gara 2 xe.','Only a 2-car garage fits.'));
       if(d.notes.includes('garage-one'))say.push(L('Chỉ đủ chỗ cho gara 1 xe.','Only a 1-car garage fits.'));
       if(d.notes.includes('garage-none'))say.push(L('Bản thiết kế này không có gara.','This design has no garage.'));
       if(d.notes.includes('bed-down'))say.push(L('Có phòng ngủ ở tầng 1 vì tầng 2 không đủ chỗ.','A bedroom is on floor 1 because floor 2 has no room for all of them.'));
