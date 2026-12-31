@@ -8,7 +8,8 @@ const Site=(()=>{
     'zone-industrial':L('Đất công nghiệp: không áp dụng luật nhà ở RS cho thửa này.','Industrial land: the RS housing rules are not applied to this parcel.'),
     'zone-split':L('Thửa chạm hoặc giao nhiều khu quy hoạch. Cần thành phố xác minh.','The parcel touches or crosses several zones. The city must confirm it.'),
     'zone-mismatch':L('Mã khu không khớp với bản đồ.','The zone code does not match the map.'),
-    'zone-no-rules':L('Khu này chưa có dữ liệu luật trong app.','The app has no rules on file for this zone.')
+    'zone-no-rules':L('Khu này chưa có dữ liệu luật trong app.','The app has no rules on file for this zone.'),
+    'zone-commercial':L('Đây không phải đất ở. Beehive chỉ nhận nhà ở: ADU, nhà mới và sửa nhà. Không nhận công trình thương mại.','This is not residential land. Beehive only takes homes: ADUs, new houses and remodels. We do not take commercial projects.')
   });
   // Why a lot may not go to the 2D sheet.
   const reason=code=>blocks()[code]||(code==='size'?L('Lô quá 400 ft, bản vẽ 2D chưa hỗ trợ.','Lots over 400 ft are not supported on the 2D sheet.'):L('Đang đối chiếu quy hoạch…','Checking zoning…'));
@@ -33,9 +34,9 @@ const Site=(()=>{
     document.getElementById('cad-lot-w').value=lotW;document.getElementById('cad-lot-d').value=lotD;
     last=lot;
   }
-  function transfer(lot,service){
+  async function transfer(lot,service){
     if(lot.block){showToast(reason(lot.block));return false;}
-    if(!confirm((lot.unconfirmed?sketch()+' ':'')+L('Đưa ranh này sang bản vẽ 2D? Ranh, ghim, khu quy hoạch và lịch sử hoàn tác cũ sẽ được thay. Phòng, vách và cửa được giữ. Chọn Hủy để giữ nguyên.',
+    if(!await Studio.ask((lot.unconfirmed?sketch()+' ':'')+L('Đưa ranh này sang bản vẽ 2D? Ranh, ghim, khu quy hoạch và lịch sử hoàn tác cũ sẽ được thay. Phòng, vách và cửa được giữ. Chọn Hủy để giữ nguyên.',
       'Send this lot to the 2D sheet? It replaces the old boundary, pin, zone and undo history. Rooms, partitions and doors stay. Cancel to keep everything.')))return false;
     place(lot,service);
     document.getElementById('studio-dialog').close();
@@ -63,14 +64,19 @@ const Site=(()=>{
     function resetEvidence(){
       revision++;countyRing=null;cityCodes=null;local=null;entered='';checking=false;
     }
+    // T30: a parcel on two residential zones with rules, and the person picked one of them: an estimate, not a conflict.
+    const allCodes=()=>[...new Set([...(local?.codes||[]),...(cityCodes||[])])];
+    const splitOk=()=>{const j=data(),c=allCodes();return !!j&&c.length>1&&c.includes(model.zone)&&(!entered||entered===model.zone)&&
+      c.every(z=>/^R[SXTM]-/.test(z)&&Buildable.zoneCodes(j).includes(z));};
     function conflict(){
+      if(splitOk())return false;
       return local?.boundary||local?.codes.length>1||(local?.codes.length===1&&local.codes[0]!==model.zone)
         || cityCodes?.length>1 || (cityCodes?.length===1 && cityCodes[0]!==model.zone)
         || (entered && entered!==model.zone);
     }
     // T6: the zone counts as confirmed when the City map returned exactly that one code for the parcel (T3), or the person typed it from ZAPP.
     const cityOk=()=>!!cityCodes&&cityCodes.length===1&&cityCodes[0]===model.zone;
-    const scenario=()=>!!model.point && (checking||conflict()||!(entered?entered===model.zone:cityOk()));
+    const scenario=()=>!!model.point && (checking||conflict()||splitOk()||!(entered?entered===model.zone:cityOk()));
     const field=(parent,title,node)=>{const l=el(parent,'label',title);l.append(node);return node;};
     const input=(parent,title,value='')=>{const n=document.createElement('input');n.value=value;return field(parent,title,n);};
     const select=(parent,title,options,value,change)=>{
@@ -177,8 +183,11 @@ const Site=(()=>{
         if(id!==job.id)return;
         // T23: fire, coastal and flood maps start now and run while the parcel and zone steps go on.
         // The coastal map is slow (about 9 s), so the zone result no longer waits for it.
-        const hintEach=(data().sources.hints||[]).map(h=>Lookup.inside(h,on||point).then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason})));
-        const flP=Lookup.flood(on||point).then(v=>({v}),()=>null);
+        // T32: no map line may wait for ever. After 12 s a map that has not answered counts as "did not answer", and the
+        // line says to verify, with the official map to check, instead of staying on "checking the map…".
+        const cap=(pr,late)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(late),12000))]);
+        const hintEach=(data().sources.hints||[]).map(h=>cap(Lookup.inside(h,on||point).then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason})),{status:'rejected',reason:'timeout'}));
+        const flP=cap(Lookup.flood(on||point).then(v=>({v}),()=>null),null);
         const use=async o=>{
           setPoly(Buildable.fromLngLat(o.ring),'gis',-1,o.ring);
           if(!model.poly)return;
@@ -197,8 +206,8 @@ const Site=(()=>{
           step(L('Thửa đất / APN','Parcel / APN'),p.missing
             ?L('số nhà này không có trong sổ địa chỉ của County, có thể gõ chưa đúng. Chọn nhà của bạn trong các thửa gần đó, hoặc nhập ranh ở mục 2.','this house number is not in the County address records and may be mistyped. Pick your home from the nearby parcels, or enter the lot in step 2.')
             :L('không khớp chắc chắn với địa chỉ. Chọn thửa đúng hoặc nhập ranh ở mục 2.','no certain match with the address. Pick the right parcel or enter the lot in step 2.'),false);
-          const row=el(steps,'div',null,'row');
-          for(const o of p.list.filter(o=>o.ring).slice(0,8))button(row,label(o),()=>{if(id!==job.id)return;steps.querySelector('#site-zone-wait')?.remove();step(L('Thửa đất','Parcel'),label(o)+'. '+L('Bạn đã chọn thửa này.','You picked this parcel.'),true);use(o);});
+          // T31: the person taps their lot on a small map instead of picking a parcel number they may not know.
+          pickOnMap(steps,p.list.filter(o=>o.ring).slice(0,12),on||point,o=>{if(id!==job.id)return;steps.querySelector('#site-zone-wait')?.remove();step(L('Thửa đất','Parcel'),label(o)+'. '+L('Bạn đã chọn lô này trên bản đồ.','You picked this lot on the map.'),true);use(o);});
         }
         // T23: each map result shows as soon as it arrives, in a fixed place, so a slow map does not hold back the others.
         const hintList=data().sources.hints||[];
@@ -208,7 +217,10 @@ const Site=(()=>{
         // T16 (H6): every mapped risk shows Yes, "not in the mapped area" or Unknown. Outside a map is never shown as a No.
         const showHint=(h,r)=>{
           const name={fire:L('Nguy cơ cháy','Fire hazard'),coastal:L('Ven biển','Coastal')}[h.overlay]||h.overlay;
-          if(r?.status!=='fulfilled'){step(name,L('không tra được bản đồ lúc này · Không rõ. Trả lời ở mục 3 nếu bạn biết.','the map did not answer · Unknown. Answer in step 3 if you know.'),false);return;}
+          if(r?.status!=='fulfilled'){
+            const line=step(name,L('bản đồ không trả lời · Không kiểm tra được, cần xác minh. Trả lời ở mục 3 nếu bạn biết.','the map did not answer · Not checked, needs verification. Answer in step 3 if you know.'),false);
+            if(h.overlay==='coastal'){line.append(' ');const a=el(line,'a',L('Xem trên ZAPP của thành phố ↗','Check on the City ZAPP map ↗'));a.href='https://www.sandiego.gov/zapp';a.target='_blank';a.rel='noopener noreferrer';}
+            return;}
           if(r.value){
             model.answers[h.overlay]='yes';
             // The fire map is Very High only; SB 9 excludes Very High, while ADU setbacks apply to High too.
@@ -230,7 +242,8 @@ const Site=(()=>{
         const showFlood=fl=>{
           const floodName=L('Ngập lụt (FEMA)','Flood (FEMA)');
           model.flood=fl?.v||null;
-          if(!fl)step(floodName,L('không tra được bản đồ FEMA lúc này. Xem msc.fema.gov.','the FEMA map did not answer. Check msc.fema.gov.'),false);
+          if(!fl){const line=step(floodName,L('bản đồ FEMA không trả lời · Không kiểm tra được, cần xác minh.','the FEMA map did not answer · Not checked, needs verification.'),false);
+            line.append(' ');const a=el(line,'a',L('Xem trên msc.fema.gov ↗','Check on msc.fema.gov ↗'));a.href='https://msc.fema.gov/portal/search';a.target='_blank';a.rel='noopener noreferrer';}
           else if(!fl.v)step(floodName,L('FEMA không có bản đồ cho điểm này.','FEMA has no map for this point.'),false);
           else if(fl.v.sfha)step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('vùng ngập lụt đặc biệt (khả năng ngập 1% mỗi năm). Thường phải mua bảo hiểm lũ nếu vay thế chấp, và xây sửa phải theo quy định chống lũ. Cần xác minh với thành phố.','special flood hazard area (1% annual chance). Flood insurance is usually required with a mortgage, and work must follow flood rules. Verify with the city.'),false);
           else if(/0\.2/.test(fl.v.sub))step(floodName,L('Zone ','Zone ')+fl.v.zone+' · '+L('nguy cơ ngập vừa (khả năng 0,2% mỗi năm).','moderate flood risk (0.2% annual chance).'),true);
@@ -244,6 +257,45 @@ const Site=(()=>{
       }
       drawZone();update();timingReport();
     }
+    // T31: nearby County parcels drawn as a tap-to-pick map around the address point. No base map: the outlines, house
+    // numbers from the County records and the address pin are enough to find one's own lot, and need no other source.
+    function pickOnMap(parent,list,point,done){
+      const box=el(parent,'div');box.id='site-pick-map';box.style.cssText='margin:8px 0 12px;max-width:520px';
+      el(box,'p',L('Bấm vào lô nhà bạn trên bản đồ (chấm đỏ là địa chỉ bạn nhập), rồi bấm "Đúng lô này".','Tap your lot on the map (the red dot is the address you entered), then press "This is my lot".')).style.cssText='font-size:13.5px;margin:0 0 6px';
+      const lat0=point.lat,k=111320,cx=Math.cos(lat0*Math.PI/180);
+      const xy=([lng,lat])=>[(lng-point.lng)*cx*k,(lat0-lat)*k];
+      const shapes=list.map(o=>({o,pts:o.ring.map(xy)}));
+      const all=[...shapes.flatMap(s=>s.pts),[0,0]],xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+      const pad=6,x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad,w=Math.max(...xs)-x0+pad,h=Math.max(...ys)-y0+pad,u=Math.max(w,h)/100;
+      const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+      svg.setAttribute('viewBox',[x0,y0,w,h].join(' '));svg.setAttribute('role','group');svg.setAttribute('aria-label',L('Bản đồ các lô gần địa chỉ','Map of lots near the address'));
+      svg.style.cssText='width:100%;height:auto;max-height:420px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:12px;touch-action:manipulation';
+      const make=(tag,attrs,parentNode=svg)=>{const n=document.createElementNS(NS,tag);for(const [a,v] of Object.entries(attrs))n.setAttribute(a,v);parentNode.append(n);return n;};
+      const inside=(pts,[x,y])=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;};
+      let chosen=null;const polys=[],lots=make('g',{}),labels=make('g',{'pointer-events':'none'});
+      const ok=button(box,L('Đúng lô này','This is my lot'),()=>{if(chosen){box.remove();done(chosen.o);}},'primary');
+      const info=el(box,'small','');info.style.cssText='display:block;opacity:.75;margin-top:4px';
+      const paint=()=>{for(const {s,g} of polys){const on=s===chosen;g.setAttribute('fill',on?'#93c5fd':'#ffffff');g.setAttribute('stroke',on?'#1d4ed8':'#475569');g.setAttribute('stroke-width',u*(on?1.1:.5));if(on)lots.append(g);}
+        ok.disabled=!chosen;info.textContent=chosen?(chosen.o.situs||L('Không ghi địa chỉ','No address on file'))+' · APN '+chosen.o.apns.slice(0,2).join(', '):L('Chưa chọn lô.','No lot picked yet.');};
+      for(const sh of shapes){
+        const g=make('polygon',{points:sh.pts.map(p=>p.join(',')).join(' '),stroke:'#475569','stroke-width':u*.5,fill:'#fff',tabindex:'0',role:'button',
+          'aria-label':(sh.o.situs||'APN '+sh.o.apns[0])},lots);
+        g.style.cursor='pointer';
+        const pick=()=>{chosen=sh;paint();};g.addEventListener('click',pick);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});
+        polys.push({s:sh,g});
+        const n=sh.pts.length,c=sh.pts.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0]);
+        // House number and street from the County records, so the person can find their own lot.
+        const [no,...st]=(sh.o.situs||'').split(' ');
+        if(no){const t=make('text',{x:c[0],y:c[1]-u*1.2,'font-size':u*3.6,'font-weight':'700','text-anchor':'middle','dominant-baseline':'middle',fill:'#0f172a'},labels);t.textContent=no;
+          const t2=make('text',{x:c[0],y:c[1]+u*2.6,'font-size':u*2.4,'text-anchor':'middle','dominant-baseline':'middle',fill:'#475569'},labels);t2.textContent=st.join(' ');}
+      }
+      make('circle',{cx:0,cy:0,r:u*1.8,fill:'#dc2626',stroke:'#fff','stroke-width':u*.6,'pointer-events':'none'});
+      const north=make('text',{x:x0+w-u*3,y:y0+u*5,'font-size':u*4,'text-anchor':'end',fill:'#334155','pointer-events':'none'});north.textContent=L('↑ Bắc','↑ N');
+      box.insertBefore(svg,ok);
+      // The lot under the address pin starts out picked, so most people only confirm.
+      chosen=shapes.find(sh=>inside(sh.pts,[0,0]))||null;paint();
+      ok.style.cssText='margin-top:8px';ok.id='site-pick-ok';
+    }
     // T3: both zoning sources are checked for the parcel. One code from both means a confirmed zone; anything else needs review.
     async function zoneStep(id,pending){
       const j=data();if(!j||!countyRing)return;
@@ -254,8 +306,16 @@ const Site=(()=>{
       const mine=local?.codes||[],res=Buildable.resolveZone({detected:local,cityCodes:codes},j);
       model.zone=res.zone;
       const all=[...new Set([...mine,...(codes||[])])],name=L('Khu quy hoạch','Zone');
-      if(res.block==='zone-industrial'||(all.length===1&&!Buildable.zoneCodes(j).includes(all[0])&&!/^R[SXTME]/.test(all[0])))
-        step(name,all.join(' / ')+' · '+L('Đây không phải đất nhà ở. App chỉ tư vấn cho đất nhà ở.','This is not residential land. The app only covers residential lots.'),false);
+      const homes=all.filter(z=>/^R[SXTM]-/.test(z)),other=all.filter(z=>!/^R[SXTM]-/.test(z));
+      if(res.block==='zone-industrial'||res.block==='zone-commercial'||(all.length===1&&!Buildable.zoneCodes(j).includes(all[0])&&!/^R[SXTME]/.test(all[0]))){
+        // T30: say plainly that only homes are taken, and offer another address.
+        const s=step(name,all.join(' / ')+' · '+L('Đây không phải đất ở. Beehive chỉ nhận nhà ở: ADU, nhà mới và sửa nhà. Không nhận công trình thương mại.','This is not residential land. Beehive only takes homes: ADUs, new houses and remodels. We do not take commercial projects.'),false);
+        const again=button(s,L('Thử địa chỉ khác','Try another address'),()=>{clearAddress();address.value='';address.focus();});again.id='site-other-address';again.style.cssText='margin-left:8px;padding:4px 12px;font-size:12.5px';
+      }
+      else if(res.block==='zone-split'&&homes.length>1&&!other.length&&homes.every(z=>Buildable.zoneCodes(j).includes(z)))
+        step(name,homes.join(' / ')+' · '+L('Thửa nằm trên 2 khu nhà ở. Chọn khu nơi đặt công trình ở mục 3 để tính sơ bộ. Thành phố phải xác nhận.','The parcel is on two residential zones. Pick the zone where the building goes in section 3 for an estimate. The City must confirm.'),false).id='site-zone-split';
+      else if(res.block==='zone-split'&&other.length&&homes.length)
+        step(name,all.join(' / ')+' · '+L('Thửa có phần đất không phải đất ở ('+other.join(', ')+'). Cần thành phố xác minh. Beehive chỉ nhận nhà ở.','Part of the parcel is not residential ('+other.join(', ')+'). The City must confirm. Beehive only takes homes.'),false);
       else if(res.block==='zone-split'||res.block==='zone-mismatch')
         step(name,all.join(' / ')+' · '+L('Thửa chạm ranh hai khu hoặc hai bản đồ không khớp. Cần xác minh với thành phố.','The parcel touches two zones or the two maps disagree. Verify with the city.'),false);
       else if(res.block==='zone-no-rules')
@@ -555,6 +615,7 @@ const Site=(()=>{
         if(checking)el(out,'p',L('Đang đối chiếu quy hoạch…','Checking zoning…'));
         else if(blocked)el(out,'p',paused(r),'warn');
         else if(!model.point)el(out,'p',L('Ranh tự nhập. Mã khu chỉ dùng để tính thử.','Pasted boundary. Zoning is unconfirmed and for estimates only.'),'warn');
+        else if(splitOk())el(out,'p',L('Thửa nằm trên 2 khu ('+allCodes().join(' / ')+'). App tính sơ bộ theo '+model.zone+' bạn chọn. Thành phố phải xác nhận phần lô đặt công trình thuộc khu nào.','The parcel is on two zones ('+allCodes().join(' / ')+'). This estimate uses '+model.zone+', which you picked. The City must confirm which zone the building area is in.'),'warn').id='site-split-note';
         else if(scenario())el(out,'p',L('Chỉ tính thử. Chưa xác nhận quy hoạch của thửa đất. Có thể vẽ thử ở 2D, đối chiếu mã ở mục 3 trước khi dùng kết quả.','Simulation only. Parcel zoning is unconfirmed. You can sketch in 2D; check the code in step 3 before relying on it.'),'warn');
         // T12: say where the confirmation came from (the person's ZAPP entry or the City map), never a blank.
         else el(out,'small',entered?L('Mã khu bạn đã đối chiếu trên ZAPP: ','Zone you checked on ZAPP: ')+entered:L('Mã khu ','Zone ')+model.zone+L(' đã được bản đồ quy hoạch của thành phố xác nhận cho thửa này.',' is confirmed for this parcel by the City zoning map.'));

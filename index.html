@@ -4103,9 +4103,9 @@
       document.getElementById('cad-zip').disabled=!!cadState.zone && g?.state!=='CA';
       for(const id of ['cad-lot-w','cad-lot-d','cad-front'])document.getElementById(id).disabled=!!cadState.outline;
     }
-    zoneSelect.addEventListener('change', () => {
+    zoneSelect.addEventListener('change', async () => {
       if(!Studio.nearCity(cadState.site,zoneSelect.value)){
-        if(!confirm(L('Ghim bản đồ hiện tại cách xa '+zoneSelect.value+'. Đổi khu quy hoạch và bỏ ghim cũ? Chọn Hủy để giữ nguyên.',
+        if(!await Studio.ask(L('Ghim bản đồ hiện tại cách xa '+zoneSelect.value+'. Đổi khu quy hoạch và bỏ ghim cũ? Chọn Hủy để giữ nguyên.',
           'The current map pin is far from '+zoneSelect.value+'. Change the zone and remove the old pin? Cancel to keep everything.'))){zoneSelect.value=cadState.zone;return;}
         cadState.site=null;Studio.toolbar();
       }
@@ -4889,9 +4889,9 @@
 
     // WS2 Controls
     document.getElementById('btn-back-neighborhood').addEventListener('click', () => switchWorkspace(1));
-    document.getElementById('btn-open-lot-in-2d').addEventListener('click', () => {
+    document.getElementById('btn-open-lot-in-2d').addEventListener('click', async () => {
       const lot=lots[selectedLotIdx], k=lot.key;
-      if(!confirm(L('Mở '+lot.id+' trên lô mẫu 50 × 66 ft? Thao tác này thay bản vẽ, xóa ghim, ranh, khu quy hoạch, vách, cửa và lịch sử hoàn tác hiện tại. Chọn Hủy để giữ nguyên.',
+      if(!await Studio.ask(L('Mở '+lot.id+' trên lô mẫu 50 × 66 ft? Thao tác này thay bản vẽ, xóa ghim, ranh, khu quy hoạch, vách, cửa và lịch sử hoàn tác hiện tại. Chọn Hủy để giữ nguyên.',
         'Open '+lot.id+' on a 50 × 66 ft sample lot? This replaces the drawing and clears the current pin, boundary, zone, partitions, doors and undo history. Cancel to keep your plan.')))return;
       Object.assign(cadState,{site:null,outline:null,envelope:null,zone:'',corner:false,frontEdge:'bottom',primaryFt:null,lotW:50,lotD:66,zip:lot.zip,solar:lot.solar});
       document.getElementById('cad-lot-w').value=cadState.lotW;
@@ -5494,12 +5494,12 @@
       if (currentMember) doSave();
       else openAccount('register', L('Tạo tài khoản miễn phí để lưu thiết kế này và nhận ưu đãi thành viên.', 'Create a free account to save this design and get member offers.'), doSave);
     }
-    function openSavedDesign(d) {
+    async function openSavedDesign(d) {
       if (d.kind === 'lot') {
         Object.assign(lots[d.idx], d.data);
         openHouseStudio(d.idx);
       } else {
-        if (cadDirty() && !confirm(L('Bản vẽ hiện tại có thay đổi chưa lưu. Mở "' + d.title + '" sẽ thay toàn bộ phòng, vách, cửa, ranh và ghim. Chọn Hủy để giữ nguyên.',
+        if (cadDirty() && !await Studio.ask(L('Bản vẽ hiện tại có thay đổi chưa lưu. Mở "' + d.title + '" sẽ thay toàn bộ phòng, vách, cửa, ranh và ghim. Chọn Hủy để giữ nguyên.',
           'The current drawing has unsaved changes. Opening "' + d.title + '" replaces its rooms, partitions, doors, boundary and pin. Cancel to keep your plan.'))) return;
         Studio.reset();
         // Clone, so later edits never alter the saved copy.
@@ -5652,7 +5652,9 @@
           `<span class="g-name">${esc(L(vi, en))}</span>${nvi ? `<span class="g-note">${esc(L(nvi, nen))}</span>` : ''}</button>`).join('') + '</div></section>';
       }).join('');
       root.innerHTML = `<div class="g-wrap"><div class="g-hero"><div><h1 id="gallery-title">${esc(L('Ý tưởng cho ngôi nhà của bạn', 'Ideas for your home'))}</h1>` +
-        `<p>${esc(L('Xem các kiểu nhà, rồi nhập địa chỉ để biết lô đất của bạn được xây gì theo luật San Diego. Miễn phí.', 'Browse home ideas, then enter your address to see what the San Diego rules allow on your lot. Free.'))}</p></div>` +
+        `<p>${esc(L('Xem các kiểu nhà, rồi nhập địa chỉ để biết lô đất của bạn được xây gì theo luật San Diego. Miễn phí.', 'Browse home ideas, then enter your address to see what the San Diego rules allow on your lot. Free.'))}</p>` +
+        // T30: say up front that only homes are taken, so commercial owners know before they start.
+        `<p id="g-residential-only" style="margin-top:6px;font-size:13.5px;font-weight:600;color:#92400e">${esc(L('Chỉ nhận nhà ở — ADU, nhà mới và sửa nhà tại San Diego. Không nhận công trình thương mại.', "Residential only — ADUs, homes and remodels in San Diego. We don't take commercial projects."))}</p></div>` +
         `<button type="button" class="g-cta" id="gallery-start">${esc(L('Kiểm tra lô đất của tôi →', 'Check my lot →'))}</button></div>${sections}` +
         `<p class="g-foot">${esc(L('Ảnh do AI tạo để minh họa, không phải công trình có thật.', 'Pictures are AI-generated illustrations, not real projects.'))}</p></div>`;
     }

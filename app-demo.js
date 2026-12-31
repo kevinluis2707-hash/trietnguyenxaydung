@@ -25,9 +25,9 @@
   const name=el(brand,'span');el(name,'b','Beehive');el(name,'small','Design & Build');
   const langs=el(bar,'span',null,'flow-langs');langs.setAttribute('role','group');langs.setAttribute('aria-label','Language');
   for(const code of ['vi','en']){
-    const b=Studio.button(langs,code.toUpperCase(),()=>{
+    const b=Studio.button(langs,code.toUpperCase(),async()=>{
       if(code===LANG)return;
-      if(AppFlow.hasLookup()&&!confirm(L('Đổi ngôn ngữ sẽ đóng phần tra cứu địa chỉ. Nhu cầu đã nhập vẫn được giữ. Tiếp tục?','Changing the language closes the address lookup. Your other answers are kept. Continue?')))return;
+      if(AppFlow.hasLookup()&&!await Studio.ask(L('Đổi ngôn ngữ sẽ đóng phần tra cứu địa chỉ. Nhu cầu đã nhập vẫn được giữ. Tiếp tục?','Changing the language closes the address lookup. Your other answers are kept. Continue?')))return;
       setLang(code);sync();AppFlow.open();
     });
     b.dataset.code=code;

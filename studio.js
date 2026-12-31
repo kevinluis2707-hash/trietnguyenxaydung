@@ -323,17 +323,37 @@ const Studio=(()=>{
     }
     return plan;
   }
-  function apply(key,plan){
-    if(!confirm(L('Thay các phòng và xóa vách, cửa tự vẽ cùng lịch sử hoàn tác? Ranh đất, ghim và khu quy hoạch vẫn được giữ.','Replace rooms and clear custom partitions, doors and undo history? The lot boundary, pin and zone will stay.')))return;
+  // T29: an in-page yes/no box instead of window.confirm(). In-app browsers (Messenger, Facebook) and automated
+  // browsers block confirm() or answer Cancel by themselves, so buttons that asked first did nothing at all.
+  // Resolves true for the OK button or Enter, false for Cancel, Esc or the backdrop.
+  function ask(text,ok,cancel){
+    return new Promise(done=>{
+      const d=document.createElement('dialog');d.id='ask-dialog';d.setAttribute('role','alertdialog');
+      d.style.cssText='position:fixed;inset:0;margin:auto;height:fit-content;max-width:440px;width:calc(100% - 32px);border:0;border-radius:16px;padding:20px;background:#fff;color:#0f172a;box-shadow:0 20px 60px #0005;font:inherit;z-index:2147483000';
+      const p=el(d,'p',text);p.id='ask-text';p.style.cssText='margin:0 0 16px;line-height:1.5;font-size:14.5px';d.setAttribute('aria-labelledby','ask-text');
+      const row=el(d,'div');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
+      let answer=false;
+      const no=button(row,cancel||L('Hủy','Cancel'),()=>d.close());no.id='ask-cancel';
+      const yes=button(row,ok||L('Đồng ý','OK'),()=>{answer=true;d.close();},'primary');yes.id='ask-ok';
+      const look=(b,main)=>b.style.cssText='min-height:44px;padding:10px 18px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;'+(main?'background:#0f172a;color:#fff;border:1px solid #0f172a':'background:#fff;color:#0f172a;border:1px solid #cbd5e1');
+      look(no,false);look(yes,true);
+      d.addEventListener('click',e=>{if(e.target===d)d.close();});
+      d.addEventListener('close',()=>{d.remove();done(answer);});
+      document.body.append(d);d.showModal();yes.focus();
+    });
+  }
+  async function apply(key,plan){
+    if(!await ask(L('Thay các phòng và xóa vách, cửa tự vẽ cùng lịch sử hoàn tác? Ranh đất, ghim và khu quy hoạch vẫn được giữ.','Replace rooms and clear custom partitions, doors and undo history? The lot boundary, pin and zone will stay.')))return false;
     if(modal.open)modal.close();
     const from=cadState.service,height=cadState.heightFt,live=studied(cadState);
     if(live&&!plan)plan=fit(templatePlan(key));
     loadCADTemplate(key,plan);
-    if(!live||!carries(from,cadState.service))return;
+    if(!live||!carries(from,cadState.service))return true;
     // The lot did not change, so its buildable area stays. For another kind of project it is only a simulation.
     if(cadState.service==='adu')cadState.heightFt=height;
     cadState.envelope={...cadState.envelope,unconfirmed:cadState.envelope.unconfirmed||from!==cadState.service,key:envelopeKey(cadState)};
     syncCADControls();drawCAD();
+    return true;
   }
   const compact=()=>({service:'adu',stories:1,roof:'gable',rooms:[
     {id:1,type:'living',name:L('Sinh hoạt','Living'),x:4,y:4,w:14,d:16},
@@ -440,16 +460,16 @@ const Studio=(()=>{
     window.addEventListener('message',receive);
     disposeModal=()=>window.removeEventListener('message',receive);
     const save=site=>{cadState.site=site;modal.close();toolbar();drawCAD();};
-    button(actions,L('Lưu điểm','Save pin'),()=>{
+    button(actions,L('Lưu điểm','Save pin'),async()=>{
       const pin=get();
       if(!pin)return warn();
       const {lat,lng}=pin;
       const plausible=(lat>=24&&lat<=50&&lng>=-125&&lng<=-66)||
         (lat>=51&&lat<=72&&(lng<=-129||lng>=172))||(lat>=18&&lat<=23&&lng>=-161&&lng<=-154);
-      if(!plausible&&!confirm(L('Điểm này có vẻ ngoài 50 bang Mỹ. Chỉ lưu làm mốc tham khảo?','This point appears outside the 50 US states. Save as a reference only?')))return;
+      if(!plausible&&!await ask(L('Điểm này có vẻ ngoài 50 bang Mỹ. Chỉ lưu làm mốc tham khảo?','This point appears outside the 50 US states. Save as a reference only?')))return;
       const old=cadState.site,zone=cadState.zone;
       if(zone&&(!nearCity(pin,zone)||old&&km([old.lat,old.lng],[lat,lng])>.1)){
-        if(!confirm(L('Vị trí này khác khu đất đang dùng quy hoạch '+zone+'. Lưu ghim và bỏ chọn khu quy hoạch cũ? Bản vẽ được giữ; hãy chọn lại khu và ZIP. Chọn Hủy để giữ nguyên.',
+        if(!await ask(L('Vị trí này khác khu đất đang dùng quy hoạch '+zone+'. Lưu ghim và bỏ chọn khu quy hoạch cũ? Bản vẽ được giữ; hãy chọn lại khu và ZIP. Chọn Hủy để giữ nguyên.',
           'This location differs from the site using '+zone+' zoning. Save the pin and clear the old zone? Your drawing stays; choose the zone and ZIP again. Cancel to keep everything.')))return;
         Object.assign(cadState,{zone:'',heightFt:null,primaryFt:null});syncCADControls();
       }
@@ -457,5 +477,5 @@ const Studio=(()=>{
     },'primary');
     if(cadState.site)button(actions,L('Bỏ ghim','Remove pin'),()=>save(null));
   }
-  return {nearCity,compact,seat,envelopeKey,lotSummary,paintZones,open,el,button,apply,toolbar,reset,cancel,pointer,decorate,path,ground,partitions,preview,walls};
+  return {ask,nearCity,compact,seat,envelopeKey,lotSummary,paintZones,open,el,button,apply,toolbar,reset,cancel,pointer,decorate,path,ground,partitions,preview,walls};
 })();

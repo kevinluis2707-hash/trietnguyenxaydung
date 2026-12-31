@@ -108,6 +108,12 @@ const Buildable=(()=>{
     const local=detected?.codes||[],codes=[...new Set([...local,...(cityCodes||[])])];
     const done=(z,block=null)=>({zone:block?'':z,block,codes});
     if(codes.length?codes.every(c=>industrial.has(c)):industrial.has(zone))return done('','zone-industrial');
+    // T30: only homes are in scope. A parcel whose zones are all non-residential (commercial, downtown CCPD, office…) says so.
+    const homes=c=>/^R[SXTM]-/.test(c);
+    if(codes.length&&codes.every(c=>!homes(c)))return done('','zone-commercial');
+    // T30: a parcel on two residential zones that both have rules: the person picks the zone where the building goes, and the
+    // estimate runs on it, unconfirmed (the City decides which part of the lot is in which zone).
+    if(zone&&codes.length>1&&codes.every(c=>homes(c)&&rules(c))&&codes.includes(zone))return {...done(zone),split:true};
     if(detected?.boundary||new Set(local).size>1||new Set(cityCodes).size>1)return done('','zone-split');
     if(codes.length>1)return done('','zone-mismatch');
     if(codes.length&&!rules(codes[0]))return done('','zone-no-rules');

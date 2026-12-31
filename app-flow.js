@@ -438,17 +438,16 @@ const AppFlow=(()=>{
   }
 
   function sheet(){$('studio-dialog').close();ws3Step=1;switchWorkspace(3);}
-  function template(choice){
+  async function template(choice){
     const lot=target(),own=choice.key==='design';
     // The kept answer must not change when the person edits the drawing.
     choice={...choice,plan:structuredClone(choice.plan)};
     if(!lot){
-      Studio.apply(choice.key,choice.plan);
       // apply() asks first and leaves the dialog open when the person cancels.
-      if(!$('studio-dialog').open)sheet();
+      if(await Studio.apply(choice.key,choice.plan))sheet();
       return;
     }
-    if(!confirm((lot.unconfirmed?L('Mô phỏng, chưa xác nhận quy hoạch. ','Simulation, zoning is unconfirmed. '):'')+
+    if(!await Studio.ask((lot.unconfirmed?L('Mô phỏng, chưa xác nhận quy hoạch. ','Simulation, zoning is unconfirmed. '):'')+
       L('Đưa khu đất '+feet(lot)+' cùng '+(own?'bản thiết kế':'mẫu')+' này sang bản vẽ 2D? Kích thước đất giữ nguyên. Phòng, vách, cửa, ghim, ranh và lịch sử hoàn tác cũ sẽ được thay. Chọn Hủy để giữ nguyên.',
         'Open the '+feet(lot)+' lot with this '+(own?'design':'plan')+' on the 2D sheet? The lot size does not change. Old rooms, partitions, doors, pin, boundary and undo history are replaced. Cancel to keep everything.')))return;
     // The plan first: loading it clears the planned height, which belongs to the lot study.
@@ -456,8 +455,8 @@ const AppFlow=(()=>{
     Site.place(lot,choice.plan.service);sent=lot;
     sheet();syncCADControls();Studio.toolbar();drawCAD();
   }
-  function sendLot(){
-    if(!Site.transfer(state.lot,service()))return false;
+  async function sendLot(){
+    if(!await Site.transfer(state.lot,service()))return false;
     sent=state.lot;return true;
   }
   function quote(){
@@ -512,8 +511,8 @@ const AppFlow=(()=>{
       (choice.yard?'':L('. Bỏ hồ bơi, pergola vì không đủ chỗ','. Pool and pergola left out, no room'))+L('. Chỉnh phòng tiếp trong 2D','. Edit the rooms in 2D'),()=>template(choice));
     else if(!blocked&&!d)note(L('Chưa có mẫu nào vừa vùng xây và giới hạn sàn với số tầng đã chọn. Kích thước đất không bị đổi.','No sample plan fits the buildable area and floor limit with these stories. The lot size is not changed.'),'warn').id='flow-no-plan';
     if(pending)add('lot',L('Đưa khu đất sang bản vẽ 2D','Send the lot to the 2D sheet'),L('Giữ các phòng đang có trên bản vẽ','Keeps the rooms already on the drawing'),sendLot);
-    if(!blocked)add('library',L('Xem thư viện mặt bằng','Browse the plan library'),l?L('So các mẫu trên khu đất này','Compare plans on this lot'):L('So các mẫu trên khu đất hiện tại','Compare plans on the current lot'),()=>{
-      if(pending){if(!sendLot())return;}else sheet();
+    if(!blocked)add('library',L('Xem thư viện mặt bằng','Browse the plan library'),l?L('So các mẫu trên khu đất này','Compare plans on this lot'):L('So các mẫu trên khu đất hiện tại','Compare plans on the current lot'),async()=>{
+      if(pending){if(!await sendLot())return;}else sheet();
       $('tool-library').click();
     });
     if(!pending)add('sheet',L('Mở bản vẽ hiện tại','Open the current drawing'),L('Không thay đổi gì','Nothing is changed'),sheet);
