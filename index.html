@@ -4148,17 +4148,19 @@
       const built=env?[...s.rooms.filter(Parcel.isBuilding),...(Parcel.upper(s)||[])]:[];
       const beyond=built.filter(r=>!Parcel.fitsOutline(env.poly,r));
       for(const room of beyond)p.flagged.add(room);
-      if(env)notes.push(L('Vùng xây sơ bộ','Preliminary buildable area')+(env.unconfirmed?L(' · Khu chưa xác nhận',' · Unconfirmed zone'):''));
+      // T33: a lot typed in by hand (no APN) from the lookup also has the setbacks of its zone taken off; say so, and say
+      // that its zone is the one the person picked, not one confirmed on the City map.
+      const studied=typeof Site!=='undefined'&&Site.sent?.(),fromSite=!!(studied&&env&&studied.zoneCode),fromLookup=!!(fromSite&&studied.apn);
+      if(env)notes.push(L('Vùng xây sơ bộ','Preliminary buildable area')+(env.unconfirmed?(fromSite&&!fromLookup?L(' · Khu '+studied.zoneCode+' do bạn chọn, chưa đối chiếu bản đồ thành phố',' · Zone '+studied.zoneCode+' as you picked it, not checked on the City map'):L(' · Khu chưa xác nhận',' · Unconfirmed zone')):''));
       else if(guide)notes.push(guide.city+' · '+guideScope(guide).split(' · ')[0]);
       else notes.push(zoneGuides.length?L('Chọn khu để so sánh.','Choose a sample zone.'):L('Thiếu dữ liệu khu vực.','Zone data unavailable.'));
       if(p.outside)notes.push(L('Ngoài lô đất','Outside lot')+' × '+p.outside);
       if(p.overlap)notes.push(L('Gỡ chồng lấn trước khi tính diện tích và dịch nhà.','Resolve overlaps before area checks and shifting.'));
       // T10: a lot sent from the lookup is the County parcel, and its envelope already has the setbacks taken off.
-      const studied=typeof Site!=='undefined'&&Site.sent?.(),fromLookup=!!(studied&&env&&studied.apn);
       if(s.outline)notes.push((fromLookup?L('Ranh lô theo County (APN ','County parcel (APN ')+studied.apn+')':L('Ranh tự vẽ','Custom boundary'))+' · '+number(Math.round(p.area))+' ft²');
-      if(fromLookup)notes.push(L('Vùng xây đã trừ khoảng lùi theo luật của khu ','Buildable area has the setbacks of zone ')+(studied.zoneCode||'')+L('.',' taken off.'));
+      if(fromSite)notes.push(L('Vùng xây đã trừ khoảng lùi theo luật của khu ','Buildable area has the setbacks of zone ')+(studied.zoneCode||'')+(fromLookup?L('.',' taken off.'):L(' (lô nhập tay, sơ bộ).',' taken off (lot entered by hand, preliminary).')));
       let farChecked=false;
-      if(fromLookup&&studied.limits?.maxFloor!=null&&s.service==='newbuild'){
+      if(fromSite&&studied.limits?.maxFloor!=null&&s.service==='newbuild'){
         const built=[...s.rooms.filter(Parcel.isBuilding),...(Parcel.upper(s)||[])],all=built.reduce((a,r)=>a+r.w*r.d,0);
         // T25: the garage area the zone excludes (SDMC §131.0446(b), (d)) is taken off before comparing with the cap.
         const gar=built.filter(r=>r.type==='garage').reduce((a,r)=>a+r.w*r.d,0),ex=Math.min(gar,studied.limits.garageExclusion||0),fa=all-ex;
@@ -4178,7 +4180,7 @@
           notes.push(L('Thực tế / tối thiểu mẫu. Chỉ đo phòng ở, trừ gara, mái đua và sân. Kiểm tra ngoại lệ địa phương.','Measured / sample minimum. Living spaces only, excluding garage, eaves and yard features. Check local exceptions.'));
         }
       }
-      if(!p.bounds&&!fromLookup)notes.push(s.outline?L('Chỉ kiểm tra trong ranh tự vẽ, chưa tính khoảng lùi.','Outline containment only. No setback calculation.'):s.corner?L('Cần quy định lô góc.','Corner rules needed.'):L('Chưa áp khoảng lùi cho trường hợp này.','No setback rule applied to this case.'));
+      if(!p.bounds&&!fromSite)notes.push(s.outline?L('Chỉ kiểm tra trong ranh tự vẽ, chưa tính khoảng lùi.','Outline containment only. No setback calculation.'):s.corner?L('Cần quy định lô góc.','Corner rules needed.'):L('Chưa áp khoảng lùi cho trường hợp này.','No setback rule applied to this case.'));
       const visibleWalls=Studio.walls(s).length;
       if(visibleWalls)notes.push(L('Xem vách và cửa ở chế độ nội thất. Không tự dịch nhà khi có vách.','Open interior mode to see partitions and doors. Automatic shifting is disabled.'));
       if(visibleWalls<s.walls.length)notes.push(L('Có vách ẩn do phòng đã đổi kích thước hoặc bị xóa.','Some partitions are hidden after room resizing or removal.'));

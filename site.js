@@ -169,16 +169,23 @@ const Site=(()=>{
           if(id!==job.id)return;
           // The County locator knows every address on file. No candidate usually means the house number does not exist.
           let around=null;
-          if(!on&&e.code==='none'){try{around=await Lookup.parcel(services.parcels,point,point.address,40);}catch{}}
+          // T35: also when the County knows the address but no parcel sits under its point (museums, public land, a point on
+          // the street): look 60 m around, so the person can still tap their lot on the map.
+          if(e.code==='none'){try{around=await Lookup.parcel(services.parcels,on||point,point.address,60);}catch{}}
           if(id!==job.id)return;
           if(around){
             const text=String(point.address||'').toUpperCase(),no=Number(text.match(/^\s*(\d+)/)?.[1]);
             const sameStreet=o=>{const st=o.situs.replace(/^\d+\s+/,'');return !!st&&(' '+text+' ').replaceAll(',',' ').includes(' '+st+' ');};
             const rank=o=>(sameStreet(o)?0:1e6)+Math.abs((Number(o.situs.match(/^\d+/)?.[0])||1e5)-no);
-            p={list:around.list.filter(o=>o.ring&&o.situs).sort((a,b)=>rank(a)-rank(b)),exact:null,missing:true};
+            p={list:around.list.filter(o=>o.ring).sort((a,b)=>rank(a)-rank(b)),exact:null,missing:!on};
             if(!p.list.length)p=null;
           }
-          if(!p)step(L('Thửa đất / APN','Parcel / APN'),why(e)+'. '+L('Nhập ranh ở mục 2.','Enter the lot in step 2.'),false);
+          if(!p){
+            // T35: nothing to pick: say so plainly and take the person to the lot size fields, so the flow goes on.
+            const line=step(L('Thửa đất / APN','Parcel / APN'),L('Không tìm thấy lô nào quanh địa chỉ này trong dữ liệu của County. Nhập kích thước lô ở mục 2 để tính tiếp.','No lot was found around this address in the County data. Enter the lot size in step 2 to go on.'),false);
+            const go=button(line,L('Nhập kích thước lô','Enter the lot size'),()=>{const w=document.getElementById('site-w');w?.scrollIntoView({block:'center'});w?.focus();});
+            go.id='site-enter-lot';go.style.cssText='margin-left:8px;padding:4px 12px;font-size:12.5px';
+          }
         }
         if(id!==job.id)return;
         // T23: fire, coastal and flood maps start now and run while the parcel and zone steps go on.
@@ -625,6 +632,9 @@ const Site=(()=>{
         if(r.minimumLot)row(L('Diện tích lô tối thiểu cơ sở','Base minimum lot area'),sf(r.minimumLot));
         if(r.baseUnits!=null)row(L('Số căn theo mật độ cơ sở, chưa tính ưu đãi','Base dwelling units before bonuses'),String(r.baseUnits)+(r.perUnit?' · '+sf(r.perUnit)+L('/căn',' per unit'):''));
         row(L('Diện tích lô','Lot area'),sf(r.lotArea)+(r.width?' · '+L('rộng ','width ')+ft(r.width)+' · '+L('sâu ','depth ')+ft(r.depth)+' ft':''));
+        // T34: past 1 acre (43,560 ft²) the parcel is likely a school, park or public land, not a house lot. The 1 acre mark
+        // is the app's own choice, not a code number: most San Diego house lots are a few thousand square feet.
+        if(r.lotArea>43560)el(out,'p',L('Lô rất lớn ('+sf(r.lotArea)+', hơn 1 acre). Có thể đây không phải lô nhà ở thường (trường học, công viên, đất công). Kết quả sơ bộ có thể không áp dụng. Hãy kiểm tra lại địa chỉ hoặc chọn đúng lô nhà bạn.','Very large lot ('+sf(r.lotArea)+', over 1 acre). It may not be an ordinary house lot (a school, park or public land). This estimate may not apply. Check the address or pick your own lot.'),'warn').id='site-big-lot';
         const n=r.setbacks,g=(k,vi,en)=>L(vi,en)+' '+(n[k]==null?'?':ft(n[k]));
         if(n)row(L('Khoảng lùi (ft)','Setbacks (ft)'),[g('front','trước','front'),g('side','bên','side'),g('rear','sau','rear'),...(model.roles.includes('street')?[g('street','cạnh đường','street side')]:[])].join(' · '));
         row(L('Vùng trong khoảng lùi','Area inside setbacks'),r.envelopeArea===0?L('không còn chỗ xây','nothing left to build on'):val(r.envelopeArea,sf));
