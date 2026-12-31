@@ -248,7 +248,7 @@ const Real=(()=>{
   // kind: gable | hip | shed | flat. Eaves overhang the walls like a real house.
   function roof(parent,kind,{x,z,w,d},y,rise,o={}){
     const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
-    const ridgeX=w>=d,across=ridgeX?d:w,along=ridgeX?w:d,a=across/2,L=along/2;
+    const ridgeX=o.ridgeX??w>=d,across=ridgeX?d:w,along=ridgeX?w:d,a=across/2,L=along/2;
     const ov=(o.overhang??1.5)*FT,s=kind==='flat'?0:rise/a,t=.1;
     const cover=o.mat||(kind==='hip'?M.clay:kind==='shed'?M.metal:kind==='flat'?M.membrane:M.shingle);
     // Local frame: across = x, along = z. Turn so the ridge follows the longer side.
@@ -478,7 +478,9 @@ const Real=(()=>{
       return {x:x+dx*len,y:y+dy*len};
     };
     const toStreet=d=>Math.abs(d.nx-f.x)<.1&&Math.abs(d.ny-f.y)<.1;
-    for(const d of doors.filter(d=>d.kind==='garage'&&toStreet(d)))pave(d.x+d.nx*.3,d.y+d.ny*.3,f.x,f.y,(d.w||16)+2,M.concrete);
+    if(o.drive){const a=o.drive.apron;if(a.d>0){hard.push(a);box(g,a.w*k,.05,a.d*k,M.concrete,X(a.x+a.w/2),y0+.03,Z(a.y+a.d/2),{cast:false});}
+      pave(o.drive.lane.x,o.drive.lane.y,f.x,f.y,o.drive.lane.w,M.concrete);}
+    for(const d of doors.filter(d=>d.kind==='garage'&&!d.detached&&toStreet(d)))pave(d.x+d.nx*.3,d.y+d.ny*.3,f.x,f.y,(d.w||16)+2,M.concrete);
     for(const d of doors.filter(d=>d.kind==='entry')){
       if(toStreet(d)){pave(d.x+d.nx*2.5,d.y+d.ny*2.5,f.x,f.y,4,M.walk);continue;}
       // Side entry: step out 6 ft, then turn toward the street.

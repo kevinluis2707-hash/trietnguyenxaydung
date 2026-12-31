@@ -223,9 +223,20 @@ const LayoutSync=(()=>{
       }
       cutaway(f,f===fs[0]?[0,0]:shift);
     }
-    roof(envelope,b,fs.length*storyH);
+    // T28: a long house under one big roof looks like a warehouse. Past 56 ft, or longer than 1.5 times its width, the roof
+    // is split: the main part keeps its ridge, the other part (on the street side for a deep house, a side wing for a
+    // wide one) turns its gable to the street and sits a little lower. Looks only: walls and sizes are unchanged.
+    const long=Math.max(b.w,b.d),short=Math.min(b.w,b.d);cadState.roofCapped=null;
+    if(cadState.roof!=='flat'&&(long>=56||long>=short*1.5)){
+      const deep=b.d>b.w,cut=Math.round(long*.6);
+      const main=deep?{x:b.x,y:b.y,w:b.w,d:cut}:{x:b.x,y:b.y,w:cut,d:b.d},wing=deep?{x:b.x,y:b.y+cut,w:b.w,d:b.d-cut}:{x:b.x+cut,y:b.y,w:b.w-cut,d:b.d};
+      roof(envelope,main,fs.length*storyH);
+      roof(envelope,wing,fs.length*storyH,{ridgeX:frontV.x!==0,riseK:.85});
+    }else roof(envelope,b,fs.length*storyH);
+    // T28: a detached garage has its own low roof.
+    for(const g of fs[0].rooms.filter(r=>r.detached))roof(envelope,g,storyH,{riseK:.7,small:true});
     // Parts of floor 1 that floor 2 does not cover get their own low roof.
-    if(fs.length>1)for(const r of fs[0].rooms.filter(Parcel.isBuilding))for(const p of minus(r,b)){
+    if(fs.length>1)for(const r of fs[0].rooms.filter(r=>Parcel.isBuilding(r)&&!r.detached))for(const p of minus(r,b)){
       const [x,z]=mid(p);
       // T21: a one-storey wing gets the same kind of roof and covering as the main roof.
       if(R){const main=cadState.roof,kind=main==='flat'?'flat':main==='shed'?'shed':'hip',cover=lk&&main!=='flat'?lk.cover:main==='hip'?R.M.clay:main==='shed'?R.M.metal:main==='flat'?R.M.membrane:R.M.shingle;
@@ -238,8 +249,15 @@ const LayoutSync=(()=>{
       const front={bottom:{x:0,y:1},top:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[cadState.frontEdge]||{x:0,y:1};
       const rooms=fs[0].rooms.filter(Parcel.isBuilding);
       const doors=fs[0].doors.filter(d=>d.rooms[1]==='out').map(o=>{const r=rooms.find(r=>r.id===o.rooms[0]);if(!r)return null;
-        const nx=o.axis==='h'?0:(o.x>r.x+r.w/2?1:-1),ny=o.axis==='h'?(o.y>r.y+r.d/2?1:-1):0;return {x:o.x,y:o.y,nx,ny,kind:o.kind,w:o.w};}).filter(Boolean);
-      cadState.landscape=R.landscape(envelope,{poly,houses:rooms,doors,front,X,Z,k,y0:.1});
+        const nx=o.axis==='h'?0:(o.x>r.x+r.w/2?1:-1),ny=o.axis==='h'?(o.y>r.y+r.d/2?1:-1):0;return {x:o.x,y:o.y,nx,ny,kind:o.kind,w:o.w,detached:!!r.detached};}).filter(Boolean);
+      // T28: a detached garage is reached by an apron in front of its doors and a lane beside the house.
+      let drive=null;const gd=rooms.find(r=>r.detached),det=cadState.layout?.detached;
+      if(gd&&det){
+        const hb=fs[0].bounds,apron={x:gd.x,y:gd.y+gd.d,w:gd.w,d:Math.max(0,hb.y-gd.y-gd.d)};
+        const x0=det.lane==='right'?hb.x+hb.w+1:gd.x,x1=det.lane==='right'?gd.x+gd.w:hb.x-1;
+        if(x1-x0>=6)drive={apron,lane:{x:(x0+x1)/2,y:apron.y+apron.d-1,w:Math.min(12,x1-x0)}};
+      }
+      cadState.landscape=R.landscape(envelope,{poly,houses:rooms,doors,front,X,Z,k,y0:.1,drive});
     }
     return labels;
 
@@ -248,18 +266,18 @@ const LayoutSync=(()=>{
       if(x1<=x0||y1<=y0)return [r];
       return [{x:r.x,y:r.y,w:r.w,d:y0-r.y},{x:r.x,y:y1,w:r.w,d:r.y+r.d-y1},{x:r.x,y:y0,w:x0-r.x,d:y1-y0},{x:x1,y:y0,w:r.x+r.w-x1,d:y1-y0}].filter(p=>p.w>.4&&p.d>.4);
     }
-    function roof(parent,b,y){
-      const [x,z]=mid(b),w=b.w*k,d=b.d*k,ridgeX=w>=d,across=ridgeX?d:w,along=ridgeX?w:d;
+    function roof(parent,b,y,o={}){
+      const [x,z]=mid(b),w=b.w*k,d=b.d*k,ridgeX=o.ridgeX??w>=d,across=ridgeX?d:w,along=ridgeX?w:d;
       let rise=0;
       if(R){
         rise=cadState.roof==='flat'?0:cadState.roof==='shed'?d*.07:Math.min(3.2,across*.24);
         if(lk)rise*=lk.pitch;
+        rise*=o.riseK||1;
         // T19: a steeper style roof must not push the house over the lot's height limit. Assume 10 ft per storey
         // (a typical wall height, not the drawing scale) and lower the pitch if the ridge would pass the limit.
-        const maxH=Studio.lotSummary().limits?.maxHeight,stories=fs.length;
-        cadState.roofCapped=null;
+        const maxH=Studio.lotSummary().limits?.maxHeight,stories=o.small?1:fs.length;
         if(maxH&&rise>0&&stories*10+rise/k>maxH){const cap=Math.max(.3*k,(maxH-stories*10)*k);if(cap<rise){cadState.roofCapped={maxH,ft:Math.round(stories*10+rise/k)};rise=cap;}}
-        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{wall,mat:lk&&cadState.roof!=='flat'?lk.cover:undefined,overhang:lk?.overhang,parapet:lk?.parapet,
+        R.roof(parent,cadState.roof,{x,z,w,d},y,rise,{ridgeX:o.ridgeX,wall,mat:lk&&cadState.roof!=='flat'?lk.cover:undefined,overhang:lk?.overhang,parapet:lk?.parapet,
           ...(lk?{...lk.roofExtras,downspouts:lk.roofExtras.downspouts&&topFull}:{}),front:frontV,glass:MAT.windowPane});
       }
       else if(cadState.roof==='flat')addBox(parent,w+.4,.22,d+.4,MAT.slateDark,x,y+.11,z);

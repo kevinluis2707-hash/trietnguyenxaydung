@@ -104,24 +104,40 @@ const AppFlow=(()=>{
         const n=add(key,text+' · '+min+'–'+max.toLocaleString('en-US'),document.createElement('input'));
         Object.assign(n,{type:'number',inputMode:'decimal',min,max,step,value:state[key]});
         n.oninput=()=>{state[key]=n.value;};fields.push(n);
+        if(key==='area')n.placeholder=L('Để trống: app tự tính','Blank: app works it out');
       };
       const select=(key,text,options)=>{
         const n=add(key,text,document.createElement('select'));n.style.cssText='display:block;width:100%;background:var(--bg-canvas)';
         for(const [v,t] of options)n.add(new Option(t,v));
         n.value=state[key];n.onchange=()=>{state[key]=n.value;};
       };
+      // T28: three standard garage sizes as big buttons, so the person sees the size they get; the plan uses exactly that size.
+      const garagePick=none=>{
+        const box=el(head,'div');box.id='flow-garage';box.style.cssText='margin:14px 0 4px';
+        el(box,'div',L('Gara','Garage')).style.cssText='font-weight:600;font-size:14px;margin-bottom:6px';
+        const row=el(box,'div');row.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px';
+        const opts=[['1',L('Gara 1 xe','1-car garage'),'12 × 22 ft · 264 ft²'],['2',L('Gara 2 xe','2-car garage'),'20 × 22 ft · 440 ft²'],['3',L('Gara 3 xe','3-car garage'),'32 × 22 ft · 704 ft²']];
+        if(none)opts.push(['0',L('Không gara','No garage'),L('nhà rộng hơn','bigger house')]);
+        const all=[];
+        for(const [v,name,size] of opts){
+          const b=button(row,'',()=>{state.garage=v;for(const x of all)x.className=x.dataset.v===state.garage?'primary':'';},state.garage===v?'primary':'');
+          b.dataset.v=v;b.id='flow-garage-'+v;b.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;min-height:58px';
+          el(b,'span',name).style.fontWeight='600';el(b,'span',size).style.cssText='font-size:12px;opacity:.75';all.push(b);
+        }
+        el(box,'p',L('Cỡ thông dụng, không phải số của luật.','Common sizes, not code numbers.')).style.cssText='font-size:12px;opacity:.7;margin:6px 0 0';
+      };
       // T26: a new garage only asks how many cars.
       if(state.project==='garageNew'){
         if(state.garage==='0')state.garage='2';
-        select('garage',L('Gara','Garage'),[['1',L('Gara 1 xe (12 × 22 ft)','1-car garage (12 × 22 ft)')],['2',L('Gara 2 xe (22 × 22 ft)','2-car garage (22 × 22 ft)')],['3',L('Gara 3 xe (32 × 22 ft)','3-car garage (32 × 22 ft)')]]);
+        garagePick(false);
       }else{
       number('area',remodel?L('Diện tích cần cải tạo (ft²)','Area to remodel (ft²)'):L('Diện tích muốn xây (ft²)','Floor area wanted (ft²)'),50,20000,'any');
       select('stories',L('Số tầng','Stories'),[['',L('Chưa rõ','Not sure')],['1','1'],['2','2'],['3',L('3 trở lên','3 or more')]]);
       number('beds',L('Phòng ngủ','Bedrooms'),0,20,1);
       number('baths',L('Phòng tắm','Bathrooms'),0,20,.5);
       // T25: garage choice. Default 2 cars, as the client asked; "none" gives the house more floor area.
-      if(!remodel)select('garage',L('Gara','Garage'),[['1',L('Gara 1 xe','1-car garage')],['2',L('Gara 2 xe','2-car garage')],['3',L('Gara 3 xe','3-car garage')],['0',L('Không gara (nhà rộng hơn)','No garage (bigger house)')]]);
       select('budget',L('Ngân sách dự kiến','Planned budget'),budgets());
+      if(!remodel)garagePick(true);
       }
       const error=el(head,'p','','warn');error.id='flow-error';error.setAttribute('role','alert');
       const submit=()=>{
@@ -132,6 +148,8 @@ const AppFlow=(()=>{
       form.onsubmit=e=>{e.preventDefault();submit();};
       // Lets Enter submit the form; the visible button is in the navigation row.
       const enter=el(form,'button');enter.type='submit';enter.hidden=true;
+      // The sticky navigation row must not cover the last fields.
+      el(head,'div').style.height='72px';
       next(L('Xem tổng hợp →','See summary →'),submit);
     },
     result(){
@@ -220,17 +238,24 @@ const AppFlow=(()=>{
       const card=el(grid,'div');card.className='flow-option';card.dataset.option=o.id;
       const on=state.option===o.id;card.style.cssText='border:1px solid '+(on?'#2563eb':'#95a6b555')+';border-radius:12px;padding:10px 12px';
       el(card,'b',L(...o.title));
-      const big=el(card,'p',(o.units?o.units+L(' căn · ',' homes · '):'')+L('Tổng sàn đến ','Up to ')+sf(o.floor)+(o.adu?' + ADU '+sf(o.adu):''));big.style.cssText='font-size:16px;font-weight:700;margin:4px 0';
+      const big=el(card,'p',(o.units?o.units+L(' căn · ',' homes · '):'')+L('Luật cho phép tối đa ','Rules allow up to ')+sf(o.floor)+(o.adu?' + ADU '+sf(o.adu):''));big.style.cssText='font-size:16px;font-weight:700;margin:4px 0';
       if(o.footprint)el(card,'small',L('Chiếm đất khoảng ','Footprint about ')+sf(o.footprint)+' · '+o.stories+L(' tầng',' stor'+(o.stories>1?'ies':'y'))).style.display='block';
       // T25: say how the garage shares this floor area (SDMC §131.0446(b) and (d)).
       if(o.garageNote)el(card,'small',L(...o.garageNote)).style.cssText='display:block;margin-top:2px;color:#475569';
       const det=el(card,'details');el(det,'summary',L('Căn cứ luật','Why')).style.cssText='cursor:pointer;font-size:12.5px;margin-top:4px';
       const ul=el(det,'ul');ul.style.cssText='padding-left:16px;font-size:12.5px;display:grid;gap:4px';
       for(const it of o.items){const li=el(ul,'li',L(it.vi,it.en));const s=it.source&&data.sources.sources[it.source.id];if(s){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' ('+(it.source.id.startsWith('sdmc')?'SDMC ':'')+(it.source.section||'')+(it.source.page?L(', tr. ',', p. ')+it.source.page:'')+')';li.append(a);}}
-      const pick=button(card,on?L('✓ Đã chọn','✓ Chosen'):L('Chọn phương án này','Use this option'),()=>{state.option=o.id;state.area=String(o.floor);state.optionFloor=String(o.floor);state.stories=String(o.stories);render();},on?'primary':'');
+      const pick=button(card,on?L('✓ Đã chọn','✓ Chosen'):L('Chọn phương án này','Use this option'),()=>{
+        // T28: the option sets the kind of house only. The size comes from the needs below; the maximum is information.
+        if(state.optionFloor&&state.area===state.optionFloor)state.area='';
+        state.option=o.id;state.optionFloor='';state.stories=String(o.stories);render();},on?'primary':'');
       pick.id='flow-option-'+o.id;pick.style.cssText='margin-top:8px;width:100%';
+      const full=on&&state.optionFloor===String(o.floor)&&state.area===state.optionFloor;
+      const most=button(card,full?L('✓ Đang xây hết mức cho phép','✓ Building the full allowed area'):L('Tôi muốn xây hết mức cho phép','I want the full allowed area'),()=>{
+        if(full){state.area='';state.optionFloor='';}else{state.option=o.id;state.area=String(o.floor);state.optionFloor=String(o.floor);state.stories=String(o.stories);}render();},'');
+      most.id='flow-option-max-'+o.id;most.style.cssText='margin-top:6px;width:100%;font-size:12.5px';
     }
-    el(box,'small',L('Số tối đa theo luật, tính từ lô của bạn. Diện tích sàn tính theo cách đo của luật (gồm tường). Bạn có thể nhập số nhỏ hơn.','Legal maximums from your lot. Floor area is measured as the code defines it (walls included). You can enter less.')).style.cssText='display:block;opacity:.75';
+    el(box,'small',L('Số tối đa theo luật, tính từ lô của bạn, chỉ để tham khảo. App thiết kế theo nhu cầu bạn nhập bên dưới, không tự xây hết mức. Diện tích sàn tính theo cách đo của luật (gồm tường).','Legal maximums from your lot. Floor area is measured as the code defines it (walls included). You can enter less.')).style.cssText='display:block;opacity:.75';
   }
   // T6: one card per project type, verdict first, every condition with its law section.
   function advice({choose=false}={}){
@@ -357,18 +382,13 @@ const AppFlow=(()=>{
     if(lot&&limits.maxFloor==null&&typeof Advice!=='undefined'){const o=Advice.options(lot,HousingData['0666000']);if(o.floor)limits.maxFloor=o.floor;}
     // T25: a picked "largest house" option keeps its garage: the garage's counted area comes out of the living area.
     const fill=!!state.option&&state.optionFloor!==''&&state.area===state.optionFloor;
-    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths,garage:state.garage??'2',fill},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
+    // T28: the garage is attached; the engine moves it behind the house only when attached would make hall-like rooms.
+    const g=state.garage??'2';
+    const needs={area:state.area,stories:state.stories,beds:state.beds,baths:state.baths,garage:g,fill},site={build:lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits,service:kind,afford};
     const key=JSON.stringify([needs,site]);
     if(drawn.key!==key){
-      let r=LayoutEngine.design(needs,site);
-      // T21: a large house (often the "use the full floor area" option) can be too big for the rooms asked.
-      // Add up to 3 bedrooms, each with half a bath, before giving up, and say so on the design button.
-      for(let k=1;!r.ok&&r.code==='rooms-few'&&k<=3;k++){
-        const b=(r.needs?.beds||needs.beds||3),t=(r.needs?.baths||needs.baths||2);
-        const r2=LayoutEngine.design({...needs,beds:b+1,baths:t+.5},site);
-        r=r2.ok?{...r2,addedBeds:(r.addedBeds||0)+1}:{...r2,addedBeds:(r.addedBeds||0)+1};
-      }
-      drawn={key,...r};
+      // T28: no rooms are added on the person's behalf. Too few rooms for the area gives a suggestion instead.
+      drawn={key,...LayoutEngine.design(needs,site)};
     }
     return {...drawn,zip,budget:max,afford,limits,setbacks:!!(lot||sum.buildPoly),cost:null};
   }
@@ -379,7 +399,7 @@ const AppFlow=(()=>{
     if(lot&&!lot.poly)return {ok:false,code:'no-setbacks'};
     const build=lot?lot.poly||lot.outline:sum.buildPoly||sum.lotPoly,limits={...(lot?.limits||{})};
     if(!(build?.length>2))return {ok:false,code:'no-area'};
-    const cars=state.garage==='1'?1:state.garage==='3'?3:2,w=cars===3?32:cars===2?22:12,d=22,xs=build.map(p=>p.x),ys=build.map(p=>p.y);
+    const cars=state.garage==='1'?1:state.garage==='3'?3:2,w=cars===3?32:cars===2?20:12,d=22,xs=build.map(p=>p.x),ys=build.map(p=>p.y);
     const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
     let at=null;
     for(let y=Math.ceil(t);y+d<=b&&!at;y++)for(let k=0;k<=r-l&&!at;k++)for(const x of [Math.round((l+r-w)/2)-k,Math.round((l+r-w)/2)+k])if(x>=l&&x+w<=r&&Parcel.fitsOutline(build,{x,y,w,d})){at={x,y};break;}
@@ -413,8 +433,7 @@ const AppFlow=(()=>{
     const s=d.summary,n=d.plan.stories;
     // T26: a garage alone is described by its size, not by floors and bedrooms.
     if(state.project==='garageNew'){const g=d.plan.rooms[0];return [g.name,g.w+' × '+g.d+' ft',area(s.garage)].join(' · ');}
-    const added=d.addedBeds?[L('đã thêm '+d.addedBeds+' phòng ngủ cho vừa diện tích','added '+d.addedBeds+' bedroom'+(d.addedBeds>1?'s':'')+' to fit the area')]:[];
-    return [...added,n+L(' tầng',n===1?' floor':' floors'),area(s.living)+(n>1?' ('+s.floors.map(f=>L('tầng ','floor ')+f.level+': '+area(f.living)).join(', ')+')':''),s.beds+L(' phòng ngủ',' bed'),s.baths+L(' phòng tắm',' bath'),
+    return [n+L(' tầng',n===1?' floor':' floors'),area(s.living)+(n>1?' ('+s.floors.map(f=>L('tầng ','floor ')+f.level+': '+area(f.living)).join(', ')+')':''),s.beds+L(' phòng ngủ',' bed'),s.baths+L(' phòng tắm',' bath'),
       s.garage?L('gara ','garage ')+area(s.garage):L('không có gara','no garage')].join(' · ');
   }
 
@@ -468,7 +487,18 @@ const AppFlow=(()=>{
       add('design',L('Thiết kế theo nhu cầu của bạn','Design from my needs'),drawnNote(d),()=>template({key:'design',plan:d.plan}));
       const names={area:L('diện tích','area'),stories:L('số tầng','floors'),beds:L('phòng ngủ','bedrooms'),baths:L('phòng tắm','bathrooms')},say=[];
       if(d.assumed.length)say.push(L('App tự chọn vì bạn để trống: ','Chosen by the app because it was left blank: ')+d.assumed.map(k=>names[k]).join(', ')+'.');
-      if(d.notes.includes('garage-two'))say.push(L('Chỉ đủ chỗ cho gara 2 xe.','Only a 2-car garage fits.'));
+      // T28: the legal maximum is only a ceiling; say how much is left, so the person can choose to build more.
+      const l=d.limits||{},cnt=d.summary.living+(d.summary.garage||0)-Math.min(d.summary.garage||0,l.garageExclusion||0);
+      if(l.maxFloor!=null&&!d.needs?.fill){const left=Math.floor(l.maxFloor)-cnt;
+        say.push(L('Luật cho phép tối đa '+area(Math.floor(l.maxFloor))+'. Nhà theo nhu cầu của bạn tính '+area(cnt)+(left>0?', còn dư '+area(left)+'. Muốn lớn hơn thì nhập diện tích hoặc bấm "Tôi muốn xây hết mức cho phép".':'.'),
+          'The rules allow up to '+area(Math.floor(l.maxFloor))+'. The house for your needs counts '+area(cnt)+(left>0?', leaving '+area(left)+'. For more, enter an area or press "I want the full allowed area".':'.')));}
+      if(d.notes.includes('detached')){const ap=d.plan.layout.detached?.apron||24;say.push(L('Gara tách rời phía sau nhà, đường xe chạy dọc một bên. Khoảng sân trước cửa gara '+ap+' ft để lùi xe và lối xe rộng 10 ft là cỡ thiết kế thường dùng, không phải số của luật.',
+        'Detached garage behind the house, driveway along one side. The '+ap+' ft apron in front of the garage doors and the 10 ft lane are usual design sizes, not code numbers.'));}
+      if(d.notes.includes('detached-auto'))say.push(L('Gara gắn liền sẽ làm phòng dài như hành lang, nên app đặt gara tách rời. Có thể kéo gara về chỗ khác trong bản vẽ 2D.','An attached garage would make hall-like rooms, so the app put the garage behind the house. You can move it in the 2D plan.'));
+      if(d.notes.includes('detached-nofit'))say.push(L('Lô không đủ chỗ cho gara tách rời cùng nhà này, nên gara gắn liền nhà.','The lot has no room for a detached garage with this house, so the garage is attached.'));
+      if(d.notes.includes('area-cut'))say.push(L('Diện tích nhà được giảm cho vừa mức sàn tối đa khi tính cả gara.','The house area was reduced to fit the floor-area cap with the garage counted.'));
+      if(d.notes.includes('garage-two'))say.push(state.garage==='3'?L('Gara 3 xe không đặt vừa lô này mà không làm phòng dài như hành lang, nên bản thiết kế có gara 2 xe.',
+        'A 3-car garage does not fit this lot without hall-like rooms, so the design has a 2-car garage.'):L('Chỉ đủ chỗ cho gara 2 xe.','Only a 2-car garage fits.'));
       if(d.notes.includes('garage-one'))say.push(L('Chỉ đủ chỗ cho gara 1 xe.','Only a 1-car garage fits.'));
       if(d.notes.includes('garage-none'))say.push(L('Bản thiết kế này không có gara.','This design has no garage.'));
       if(d.notes.includes('bed-down'))say.push(L('Có phòng ngủ ở tầng 1 vì tầng 2 không đủ chỗ.','A bedroom is on floor 1 because floor 2 has no room for all of them.'));

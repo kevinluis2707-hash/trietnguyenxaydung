@@ -37,13 +37,15 @@ const LayoutEngine=(()=>{
     }
     const [minW,minL,least,best,most]=sizes[item];
     if(w<minW)return null;
-    const lo=Math.max(minL,Math.ceil(least/w)),hi=Math.max(lo,Math.floor(most/w));
+    let lo=Math.max(minL,Math.ceil(least/w)),hi=Math.max(lo,Math.floor(most/w));
+    // T28: no room longer than ASPECT times its width (a hall-like bedroom is no use). Infinity = the old soft rule only.
+    if(ASPECT<Infinity){lo=Math.max(lo,Math.ceil(w/ASPECT));hi=Math.min(hi,Math.floor(w*ASPECT));if(lo>hi)return null;}
     return [lo,Math.min(hi,Math.max(lo,Math.round(best/w))),hi];
   }
   // Whole-foot lengths that fill the column exactly, as near to the preferred sizes as possible.
-  let memo=new Map();
+  let memo=new Map(),ASPECT=Infinity;
   function pack(w,total,items){
-    const key=w+'/'+total+'/'+items.join();
+    const key=ASPECT+'/'+w+'/'+total+'/'+items.join();
     if(memo.has(key))return memo.get(key);
     const done=v=>{memo.set(key,v);return v;};
     if(!items.length)return done(total===0?{lens:[],cost:0}:null);
@@ -122,7 +124,7 @@ const LayoutEngine=(()=>{
   }
   const upMemo=new Map();
   function floorTwo(A,B,D2,s,beds,baths){
-    const key=[A,B,D2,s,beds,baths].join('/');
+    const key=[ASPECT,A,B,D2,s,beds,baths].join('/');
     if(upMemo.has(key))return upMemo.get(key);
     let best=null;
     if(s+8<=D2)for(const parts of spread(beds,strips(baths,0),3)){
@@ -300,7 +302,7 @@ const LayoutEngine=(()=>{
     if(!s?.layout||!s.rooms?.length)return null;
     const list=[[1,s.rooms]];
     if(Number(s.stories)>1){const up=P.upper(s);if(!up)return null;list.push([2,up]);}
-    return list.map(([level,rooms])=>({level,rooms,doors:doors(rooms,s.layout.links?.[level],level),areas:areas(rooms),bounds:box(rooms.filter(P.isBuilding).length?rooms.filter(P.isBuilding):rooms)}));
+    return list.map(([level,rooms])=>({level,rooms,doors:doors(rooms,s.layout.links?.[level],level),areas:areas(rooms),bounds:box(rooms.filter(r=>P.isBuilding(r)&&!r.detached).length?rooms.filter(r=>P.isBuilding(r)&&!r.detached):rooms)}));
   }
   // What is wrong with the floors as they stand, also after the person has edited them.
   function check(s,build){
@@ -514,7 +516,8 @@ const LayoutEngine=(()=>{
     const down=two&&baths>1&&!half?1:0;
     let best=null;
     const keep=c=>{if((!best||c.cost<best.cost)&&!check(compose(n,c)).length)best=c;};
-    const cars={3:[[30,31,32],[20,21,22,24]],2:[[20,22],[20,21,22,23,24]],1:[[12,13,14,16],[20,21,22,24]],0:[[11,12,13,14,16,18,20],[0]]}[garage];
+    // T28: the three standard sizes the person picks from, exactly: 12 × 22, 20 × 22, 32 × 22 ft.
+    const cars={3:[[32],[22]],2:[[20],[22]],1:[[12],[22]],0:[[11,12,13,14,16,18,20],[0]]}[garage];
     // On floor 2 all bedrooms first; one or two go downstairs only when they do not all fit above.
     for(const low of two?[0,1,2]:[0]){
       if(best||low&&low>=n.beds)break;
@@ -628,18 +631,77 @@ const LayoutEngine=(()=>{
     // T25: the garage the person chose comes first; smaller ones only if it does not fit.
     const want=service==='adu'?0:n.garage??2,ctx={seat:seatFor(space),limits},garages=[3,2,1,0].filter(g=>g<=want);
     const attempt=m=>{for(const g of garages){const b=search(m,ctx,g);if(b)return {b,g};}const b=compact(m,ctx);return b&&{b,g:0};};
-    const hit=attempt(n);
+    // T28: a detached garage is its own building behind the house, with a driveway along one side.
+    // Rooms first keep to 2 : 1. An attached garage that only fits with long, hall-like rooms moves behind the house
+    // when there is room; only when nothing fits that way does the old, looser rule come back.
+    let det=null,detNote=null,hit=null;
+    const tryAll=()=>{
+      det=null;
+      if(want>0&&needs.detached){det=detached(n,space,limits,want);if(det)return {b:null,g:want};detNote='detached-nofit';}
+      const b=want>0?search(n,ctx,want):null;if(b)return {b,g:want};
+      if(want===3&&!needs.detached&&!needs.attached){det=detached(n,space,limits,want);if(det){det.notes.push('detached-auto');return {b:null,g:want};}}
+      return attempt(n);
+    };
+    ASPECT=2;hit=tryAll();
+    if(!hit){ASPECT=Infinity;detNote=null;hit=tryAll();}
+    ASPECT=Infinity;
     if(!hit)return explain(n,ctx,attempt,fail);
-    const plan=compose(n,hit.b),fs=floors(plan),problems=check(plan,space);
+    const plan=det?det.plan:compose(n,hit.b),fs=floors(plan),problems=check(plan,space);
     // Never hand over a plan that does not pass its own checks.
     if(problems.length)return fail('internal',{problems});
     const rooms=fs.flatMap(f=>f.rooms),sum=k=>fs.reduce((t,f)=>t+f.areas[k],0),low=fs[0].rooms.filter(r=>r.type==='bedroom').length;
-    const notes=[];
+    const notes=det?det.notes:detNote?[detNote]:[];
     if(service!=='adu'&&hit.g<want)notes.push(hit.g===2?'garage-two':hit.g?'garage-one':'garage-none');
     if(n.stories>1&&low)notes.push('bed-down');
     if(n.stories>1&&!fs[0].rooms.some(r=>r.type==='bath'))notes.push('no-bath-down');
     return {ok:true,plan,assumed:n.assumed,needs:n,notes,summary:{floors:fs.map(f=>({level:f.level,...f.areas})),living:sum('living'),garage:sum('garage'),gross:sum('gross'),
       footprint:fs[0].areas.gross,beds:rooms.filter(r=>r.type==='bedroom').length,baths:rooms.reduce((t,r)=>t+(r.type==='bath'?r.half?.5:1:0),0)}};
+  }
+  // T28: house first, on the buildable area minus a strip at the back for the garage; then the house slides to one side
+  // to open a driveway lane, and the garage goes at the back on the lane side. Null when any of that does not fit.
+  // The open apron in front of the garage doors (24 ft, or 20 ft when 24 does not fit), for backing out and turning, and
+  // the 10 ft lane are design choices (usual sizes), not code numbers.
+  const APRONS=[24,20],LANE=10,GSIZE={1:[12,22],2:[20,22],3:[32,22]};
+  // The part of a polygon on one side of a line: k 'x' or 'y', keep values >= v (more=true) or <= v.
+  function clip(poly,k,v,more){
+    const ins=p=>more?p[k]>=v:p[k]<=v,out=[];
+    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
+      if(ins(a))out.push(a);if(ins(a)!==ins(b)){const t=(v-a[k])/(b[k]-a[k]);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y),[k]:v});}}
+    return out.length>2?out:null;
+  }
+  function detached(n,space,limits,cars){
+    for(const apron of APRONS){const d=detachedAt(n,space,limits,cars,apron);if(d)return d;}
+    return null;
+  }
+  function detachedAt(n,space,limits,cars,APRON){
+    const [gw,gd]=GSIZE[cars],ga=gw*gd,ex=Math.min(ga,limits.garageExclusion||0);
+    const xs=space.map(p=>p.x),ys=space.map(p=>p.y),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys);
+    const back=clip(space,'y',t+gd+APRON,true);if(!back)return null;
+    const lim={...limits};if(lim.maxFloor!=null)lim.maxFloor-=ga-ex;if(lim.maxFootprint!=null)lim.maxFootprint-=ga;
+    const notes=[],m={...n,garage:0};
+    if(lim.maxFloor!=null&&m.area>lim.maxFloor){m.area=Math.floor(lim.maxFloor);if(!n.fill)notes.push('area-cut');}
+    // The lane goes on the side that leaves the house the most room; the house is drawn on what is left.
+    for(const side of ['right','left']){
+      const body=clip(back,'x',side==='right'?r-LANE:l+LANE,side==='left');if(!body)continue;
+      const ctx={seat:seatFor(body),limits:lim},b=search(m,ctx,0)||compact(m,ctx);if(!b)continue;
+      const plan=compose(m,b),all=[...plan.rooms,...plan.layout.upper],hb=box(plan.rooms);
+      // Push the house away from the lane, so the lane is as wide as it can be.
+      let dx=0;const ok=d=>all.every(q=>P.fitsOutline(body,{...q,x:q.x+d}));
+      const step=side==='right'?-1:1;while(ok(dx+step))dx+=step;
+      for(const q of all)q.x+=dx;
+      // Garage at the back, on the lane side, as far toward that side as it fits.
+      let g=null;
+      for(let x=side==='right'?Math.floor(r-gw):Math.ceil(l);x>=l&&x+gw<=r;x+=side==='right'?-1:1){
+        const c={x,y:Math.ceil(t),w:gw,d:gd};if(P.fitsOutline(space,c)&&!plan.rooms.some(q=>P.intersects(q,c))){g=c;break;}}
+      if(!g)continue;
+      const id=90;
+      plan.rooms.push({id,type:'garage',name:(cars===3?'Gara 3 xe':cars===2?'Gara 2 xe':'Gara')+' (tách rời)',detached:true,...g});
+      plan.layout.links[1].push({a:id,b:'out',kind:'garage',side:'bottom'});
+      plan.layout.detached={id,lane:side,apron:APRON,laneW:LANE};
+      plan.layout.needs.garage=cars;
+      return {plan,notes:[...notes,'detached']};
+    }
+    return null;
   }
   function explain(n,ctx,attempt,fail){
     const {seat,limits}=ctx;
